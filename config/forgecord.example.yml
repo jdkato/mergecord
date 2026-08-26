@@ -88,10 +88,14 @@ gitbook:
   # The GitBook space to search, taken from the space's URL.
   space_id: "${GITBOOK_SPACE_ID}"
 
-  # The published documentation site. Search results only carry GitBook
-  # application URLs, which readers without edit access cannot open, so set
-  # this to make the links usable.
-  site_url: https://vale.sh
+  # The published documentation site -- the host readers actually browse, which
+  # is not necessarily the project's main domain. Vale's docs are Git-synced to
+  # docs.vale.sh while vale.sh serves the marketing site, so pointing this at
+  # vale.sh would produce links that 404.
+  #
+  # Search results only carry GitBook application URLs, which readers without
+  # edit access cannot open, so this is what makes the links usable.
+  site_url: https://docs.vale.sh
 
 escalation:
   # Turning a Discord message into a GitHub issue is the one thing Forgecord

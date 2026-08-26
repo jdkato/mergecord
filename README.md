@@ -220,7 +220,7 @@ returning ranked pages with matching excerpts and a breadcrumb.
 ```yaml
 gitbook:
   space_id: "${GITBOOK_SPACE_ID}"
-  site_url: https://vale.sh
+  site_url: https://docs.vale.sh
 ```
 
 Set `GITBOOK_TOKEN` to an API token with read access to the space. Omit the

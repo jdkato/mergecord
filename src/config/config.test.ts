@@ -263,8 +263,10 @@ describe("the shipped example config", () => {
     // Without this the /docs command links into the GitBook application.
     const config = parseConfig(source, ENV);
 
+    // The docs host, not the project's main domain: Vale's documentation is
+    // Git-synced to docs.vale.sh while vale.sh serves the marketing site.
     assert.equal(config.gitbook?.spaceId, "space-abc");
-    assert.equal(config.gitbook?.siteUrl, "https://vale.sh");
+    assert.equal(config.gitbook?.siteUrl, "https://docs.vale.sh");
   });
 
   it("names every variable it requires when the environment is empty", () => {
