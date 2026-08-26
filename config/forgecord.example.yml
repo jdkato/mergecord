@@ -109,6 +109,20 @@ roles:
     name: Community Helper
     manual: true
 
+# Optional. Lets maintainers fold a good Discord answer back into the docs
+# FAQ as a pull request. Needs a GITHUB_TOKEN with write access.
+#
+# Sections are read from the document itself rather than listed here, so they
+# cannot drift out of step with the real FAQ.
+faq:
+  repository: vale.sh
+  path: docs/guides/faq.md
+
+  allowed_roles:
+    - Maintainer
+
+  branch_prefix: faq/
+
 onboarding:
   # Linked from /contribute, when the project has a guide.
   contributing_url: https://docs.vale.sh/guides/contributing

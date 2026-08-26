@@ -142,6 +142,16 @@ export interface Store {
   }): Promise<void>;
   getPromotion(discordMessageId: string): Promise<{ url: string; number: number } | null>;
 
+  /* FAQ ------------------------------------------------------------------- */
+  recordFaqPromotion(record: {
+    discordMessageId: string;
+    question: string;
+    pullRequestUrl: string;
+    pullRequestNumber: number;
+    promotedBy: string;
+  }): Promise<void>;
+  getFaqPromotion(discordMessageId: string): Promise<{ url: string; number: number } | null>;
+
   /* Escalation ----------------------------------------------------------- */
   recordEscalation(record: Omit<EscalationRecord, "escalatedAt">): Promise<void>;
   getEscalation(discordMessageId: string): Promise<EscalationRecord | null>;
