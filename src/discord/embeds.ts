@@ -7,6 +7,7 @@ import {
   SectionBuilder,
   SeparatorBuilder,
   TextDisplayBuilder,
+  ThumbnailBuilder,
   MessageFlags,
   type APIEmbedField,
 } from "discord.js";
@@ -107,14 +108,29 @@ export function v2Payload(container: ContainerBuilder): {
   return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }
 
-/** The shape every feed announcement shares: content, then a quiet footer. */
-function announcementView(color: number, content: string, footer: string): ContainerBuilder {
-  return new ContainerBuilder()
-    .setAccentColor(color)
-    .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(content),
-      new TextDisplayBuilder().setContent(`-# ${footer}`),
+/**
+ * The shape every feed announcement shares: content, then a quiet footer —
+ * with the subject's GitHub avatar beside the content when there is one.
+ */
+function announcementView(color: number, content: string, footer: string, thumbnailUrl?: string): ContainerBuilder {
+  const container = new ContainerBuilder().setAccentColor(color);
+
+  if (thumbnailUrl) {
+    container.addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(content))
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(thumbnailUrl)),
     );
+  } else {
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(content));
+  }
+
+  return container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${footer}`));
+}
+
+/** GitHub serves every account's avatar at a stable, tokenless URL. */
+function githubAvatar(login: string): string {
+  return `https://github.com/${login}.png?size=128`;
 }
 
 /** The announcement form of a release; /releases replies keep the embed. */
@@ -173,7 +189,7 @@ export function externalReleaseView(config: MergecordConfig, release: ReleaseSum
     .filter((part): part is string => Boolean(part))
     .join(" · ");
 
-  return announcementView(COLORS.info, lines.join("\n"), footer);
+  return announcementView(COLORS.info, lines.join("\n"), footer, release.author?.avatarUrl);
 }
 
 export function firstContributionView(
@@ -189,6 +205,7 @@ export function firstContributionView(
       `${who} just had their first contribution merged into \`${pr.repository}\`.\n\n` +
       `**[#${pr.number} — ${truncate(pr.title, 180)}](${pr.htmlUrl})**`,
     config.project.name,
+    githubAvatar(contributor.login),
   );
 }
 
@@ -204,6 +221,7 @@ export function milestoneView(
     `## 🎈 Contribution milestone\n` +
       `${who} has now had **${milestone}** contributions merged into ${config.project.name}.`,
     config.project.name,
+    githubAvatar(contributor.login),
   );
 }
 
@@ -222,6 +240,7 @@ export function newSponsorView(
         ? `${who} is now supporting ${config.project.name}. Thank you!`
         : `Someone new is supporting ${config.project.name}. Thank you!`),
     config.project.name,
+    sponsor.login ? githubAvatar(sponsor.login) : undefined,
   );
 }
 
@@ -240,6 +259,7 @@ export function significantPullRequestView(
     COLORS.release,
     `## 🔧 Merged\n**[\`${pr.repository}\` #${pr.number} — ${truncate(pr.title, 160)}](${pr.htmlUrl})**\nby ${who}`,
     footer.join(" · "),
+    githubAvatar(contributor.login),
   );
 }
 
@@ -411,7 +431,7 @@ export function welcomeView(config: MergecordConfig, mention: string, wavers: st
 
   container.addTextDisplayComponents(
     new TextDisplayBuilder().setContent(
-      `Welcome, ${mention} — this is where ${config.project.name} gets built.\n\n` +
+      `Welcome, ${mention} — this is the ${config.project.name} community.\n\n` +
         "\`/contribute\` finds you a place to start · \`/link github\` gets your work recognized.",
     ),
   );
@@ -459,7 +479,8 @@ export function newPackageView(
     config.project.name,
   ].filter((part): part is string => Boolean(part));
 
-  return announcementView(COLORS.contributor, lines.join("\n"), footer.join(" · "));
+  const owner = entry.repository?.split("/")[0];
+  return announcementView(COLORS.contributor, lines.join("\n"), footer.join(" · "), owner ? githubAvatar(owner) : undefined);
 }
 
 export function newStyleRepoView(
@@ -475,7 +496,7 @@ export function newStyleRepoView(
     `${config.project.name} — tagged ${topic}`,
   ].filter((part): part is string => Boolean(part));
 
-  return announcementView(COLORS.info, lines.join("\n"), footer.join(" · "));
+  return announcementView(COLORS.info, lines.join("\n"), footer.join(" · "), githubAvatar(repo.fullName.split("/")[0]!));
 }
 
 export function packagesEmbed(
