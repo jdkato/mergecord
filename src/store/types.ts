@@ -87,6 +87,11 @@ export interface Store {
 
   /* Announcements -------------------------------------------------------- */
   markMilestoneAnnounced(githubUserId: number, milestone: number): Promise<boolean>;
+  /**
+   * Claims a first welcome for a sponsor. Returns false if already welcomed,
+   * so a redelivered sponsorship webhook cannot post twice.
+   */
+  markSponsorAnnounced(provider: SponsorProvider, providerAccountId: string): Promise<boolean>;
   markReleaseAnnounced(repository: string, releaseId: number): Promise<boolean>;
   /**
    * Releases a release claim so a later poll can retry it. Used when the

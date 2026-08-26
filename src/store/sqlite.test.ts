@@ -171,6 +171,13 @@ describe("announcement claims", () => {
     assert.equal(await store.hasAnnouncedReleases(), true);
   });
 
+  it("welcomes a sponsor only once", async () => {
+    assert.equal(await store.markSponsorAnnounced("github_sponsors", "acct"), true);
+    assert.equal(await store.markSponsorAnnounced("github_sponsors", "acct"), false);
+    // The same account ID under a different provider is a different sponsor.
+    assert.equal(await store.markSponsorAnnounced("open_collective", "acct"), true);
+  });
+
   it("counts a merged pull request only once across redeliveries", async () => {
     assert.equal(await store.markPullRequestRecorded("vale", 742), true);
     assert.equal(await store.markPullRequestRecorded("vale", 742), false);

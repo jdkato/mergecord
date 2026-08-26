@@ -362,6 +362,20 @@ export class SqliteStore implements Store {
     return result.changes > 0;
   }
 
+  async markSponsorAnnounced(
+    provider: SponsorProvider,
+    providerAccountId: string,
+  ): Promise<boolean> {
+    const result = this.db
+      .prepare(
+        `INSERT INTO announced_sponsors (provider, provider_account_id, announced_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT (provider, provider_account_id) DO NOTHING`,
+      )
+      .run(provider, providerAccountId, toEpoch(new Date()));
+    return result.changes > 0;
+  }
+
   async unmarkReleaseAnnounced(repository: string, releaseId: number): Promise<void> {
     this.db
       .prepare("DELETE FROM announced_releases WHERE repository = ? AND release_id = ?")

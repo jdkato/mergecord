@@ -95,16 +95,66 @@ describe("parseEvent: pull_request", () => {
     assert.equal(parseEvent("pull_request", { ...merged, action: "opened" }), null);
     assert.equal(parseEvent("pull_request", { ...merged, action: "synchronize" }), null);
   });
+
+  const labelsOf = (body: unknown) => {
+    const event = parseEvent("pull_request", body);
+    return event && "labels" in event ? event.labels : null;
+  };
+
+  it("carries labels through for significance filtering", () => {
+    const labelled = {
+      ...merged,
+      pull_request: { ...merged.pull_request, labels: [{ name: "enhancement" }, { name: "breaking" }] },
+    };
+    assert.deepEqual(labelsOf(labelled), ["enhancement", "breaking"]);
+  });
+
+  it("tolerates a missing or oddly shaped labels array", () => {
+    assert.deepEqual(labelsOf(merged), []);
+
+    const odd = { ...merged, pull_request: { ...merged.pull_request, labels: [{ name: "" }, "plain"] } };
+    assert.deepEqual(labelsOf(odd), ["plain"]);
+  });
 });
 
 describe("parseEvent: sponsorship", () => {
   const payload = {
     action: "created",
     sponsorship: {
+      privacy_level: "public",
       sponsor: { node_id: "MDQ6VXNlcjE=", id: 1, login: "alice" },
       tier: { monthly_price_in_cents: 10_000, is_one_time: false },
     },
   };
+
+  const privacyOf = (body: unknown) => {
+    const event = parseEvent("sponsorship", body);
+    return event && "isPrivate" in event ? event.isPrivate : null;
+  };
+
+  it("treats an explicit public sponsorship as public", () => {
+    assert.equal(privacyOf(payload), false);
+  });
+
+  it("treats a private sponsorship as private", () => {
+    const priv = { ...payload, sponsorship: { ...payload.sponsorship, privacy_level: "private" } };
+    assert.equal(privacyOf(priv), true);
+  });
+
+  it("defaults to private when the privacy level is missing or unrecognised", () => {
+    // Failing closed matters here: guessing wrong exposes someone who asked
+    // not to be named.
+    const missing = { ...payload, sponsorship: { ...payload.sponsorship, privacy_level: undefined } };
+    const odd = { ...payload, sponsorship: { ...payload.sponsorship, privacy_level: "SOMETHING_NEW" } };
+
+    assert.equal(privacyOf(missing), true);
+    assert.equal(privacyOf(odd), true);
+  });
+
+  it("is case-insensitive about the privacy level", () => {
+    const upper = { ...payload, sponsorship: { ...payload.sponsorship, privacy_level: "PUBLIC" } };
+    assert.equal(privacyOf(upper), false);
+  });
 
   it("prefers the stable node ID over the numeric ID", () => {
     const event = parseEvent("sponsorship", payload);

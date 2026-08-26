@@ -84,6 +84,49 @@ export function milestoneEmbed(
     .setTimestamp(new Date());
 }
 
+export function newSponsorEmbed(
+  config: ForgecordConfig,
+  sponsor: { login: string | null; mention: string | null },
+): EmbedBuilder {
+  // A private sponsor is acknowledged without being identified, and no amount
+  // is shown for anyone.
+  const who = sponsor.mention ?? (sponsor.login ? `[@${sponsor.login}](https://github.com/${sponsor.login})` : null);
+
+  return new EmbedBuilder()
+    .setColor(COLORS.sponsor)
+    .setTitle("💜 New sponsor")
+    .setDescription(
+      who
+        ? `${who} is now supporting ${config.project.name}. Thank you!`
+        : `Someone new is supporting ${config.project.name}. Thank you!`,
+    )
+    .setFooter({ text: config.project.name })
+    .setTimestamp(new Date());
+}
+
+export function significantPullRequestEmbed(
+  config: ForgecordConfig,
+  contributor: { login: string; mention: string | null },
+  pr: { repository: string; number: number; title: string; htmlUrl: string; labels: string[] },
+): EmbedBuilder {
+  const who = contributor.mention ?? `\`@${contributor.login}\``;
+
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.release)
+    .setTitle("🔧 Merged")
+    .setDescription(
+      `**[\`${pr.repository}\` #${pr.number} — ${truncate(pr.title, 160)}](${pr.htmlUrl})**\n\nby ${who}`,
+    )
+    .setFooter({ text: config.project.name })
+    .setTimestamp(new Date());
+
+  if (pr.labels.length > 0) {
+    embed.addFields({ name: "Labels", value: truncate(pr.labels.join(", "), FIELD_VALUE_LIMIT) });
+  }
+
+  return embed;
+}
+
 export function contributorEmbed(
   config: ForgecordConfig,
   options: {

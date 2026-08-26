@@ -78,6 +78,18 @@ roles:
     name: Community Helper
     manual: true
 
+feed:
+  # Merged pull requests carrying any of these labels get a post in the project
+  # feed. Empty by default: routine merges should not reach Discord, so this is
+  # opt-in rather than opt-out.
+  significant_pr_labels: []
+  #   - breaking-change
+  #   - enhancement
+
+  # Welcome new sponsors in the feed. Sponsorships marked private on GitHub are
+  # acknowledged without naming anyone, and amounts are never shown.
+  announce_new_sponsors: true
+
 dashboard:
   # Issues carrying this label are counted as "help wanted" on the dashboard.
   help_wanted_label: help wanted
@@ -92,7 +104,19 @@ schedule:
 
   # How often to rewrite the dashboard message. The "last updated" line is a
   # Discord relative timestamp, so it keeps counting up between rewrites.
-  dashboard: 15m
+  feed:
+  # Merged pull requests carrying any of these labels get a post in the project
+  # feed. Empty by default: routine merges should not reach Discord, so this is
+  # opt-in rather than opt-out.
+  significant_pr_labels: []
+  #   - breaking-change
+  #   - enhancement
+
+  # Welcome new sponsors in the feed. Sponsorships marked private on GitHub are
+  # acknowledged without naming anyone, and amounts are never shown.
+  announce_new_sponsors: true
+
+dashboard: 15m
 
 privacy:
   # Sponsorship amounts are never displayed while this is false. They are
