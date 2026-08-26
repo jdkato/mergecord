@@ -36,10 +36,20 @@ export function truncate(text: string, limit: number): string {
   return `${cut}…`;
 }
 
+
+/**
+ * "repo tag — name", except when the name is just the tag again: releases
+ * titled after their own version would otherwise read "v3.19.0 — v3.19.0".
+ */
+export function releaseTitle(release: Pick<ReleaseSummary, "repository" | "tagName" | "name">): string {
+  const base = `${release.repository} ${release.tagName}`;
+  const name = release.name?.trim();
+  if (!name || name.toLowerCase() === release.tagName.toLowerCase()) return base;
+  return `${base} — ${name}`;
+}
+
 export function releaseEmbed(config: ForgecordConfig, release: ReleaseSummary): EmbedBuilder {
-  const title = release.name?.trim()
-    ? `${release.repository} ${release.tagName} — ${release.name.trim()}`
-    : `${release.repository} ${release.tagName}`;
+  const title = releaseTitle(release);
 
   const embed = new EmbedBuilder()
     .setColor(COLORS.release)
@@ -83,8 +93,7 @@ function announcementView(color: number, content: string, footer: string): Conta
 
 /** The announcement form of a release; /releases replies keep the embed. */
 export function releaseView(config: ForgecordConfig, release: ReleaseSummary): ContainerBuilder {
-  const name = release.name?.trim();
-  const title = name ? `${release.repository} ${release.tagName} — ${name}` : `${release.repository} ${release.tagName}`;
+  const title = releaseTitle(release);
 
   const container = new ContainerBuilder().setAccentColor(COLORS.release);
   container.addTextDisplayComponents(
