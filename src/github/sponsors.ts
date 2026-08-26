@@ -69,6 +69,8 @@ function sponsorsQuery(root: "organization" | "user"): string {
 export async function fetchGitHubSponsors(client: GitHubClient): Promise<GitHubSponsorship[]> {
   const log = logger.child({ component: "github-sponsors" });
   const sponsorships: GitHubSponsorship[] = [];
+  let anyFound = false;
+  let lastError: string | null = null;
 
   for (const root of ["organization", "user"] as const) {
     let cursor: string | null = null;
@@ -99,14 +101,26 @@ export async function fetchGitHubSponsors(client: GitHubClient): Promise<GitHubS
         cursor = connection.pageInfo.hasNextPage ? connection.pageInfo.endCursor : null;
       } while (cursor !== null);
     } catch (error) {
-      log.debug("Sponsors query failed for this account type", {
-        error: error instanceof Error ? error.message : String(error),
-      });
+      lastError = error instanceof Error ? error.message : String(error);
+      log.debug("Sponsors query failed for this account type", { error: lastError });
       continue;
     }
 
     // The configured account is either an organization or a user, not both.
-    if (found) break;
+    if (found) {
+      anyFound = true;
+      break;
+    }
+  }
+
+  if (!anyFound && lastError) {
+    // One of the two roots always fails, so a single failure is routine —
+    // but both failing means no sponsorship data at all, which is usually
+    // token scopes: the sponsorship fields need read:user.
+    log.warn("Could not fetch GitHub sponsorships from either account type", {
+      account: client.sponsorsAccount,
+      error: lastError,
+    });
   }
 
   log.info("Fetched GitHub sponsorships", { count: sponsorships.length });

@@ -54,9 +54,10 @@ your server icon → **Copy Server ID**.
 **4. Get a GitHub token.**
 
 <https://github.com/settings/tokens> → **Generate new token (classic)** → tick
-**`repo`** and **`read:org`**. Copy it. This is `GITHUB_TOKEN`.
+**`repo`**, **`read:org`**, and **`read:user`**. Copy it. This is `GITHUB_TOKEN`.
 
-> `read:org` is what makes GitHub Sponsors work later. `repo` covers reading
+> `read:org` and `read:user` are what make GitHub Sponsors work later.
+> `repo` covers reading
 > your repositories. You can use a narrower fine-grained token instead — see
 > [the token table](#2-a-github-token) — but this gets you moving.
 
@@ -246,7 +247,7 @@ Everything else is optional and independent. Copy the block you want from
 | --- | --- | --- |
 | Release announcements | `discord.channels.releases` | — |
 | Live status dashboard | `discord.channels.status` | — |
-| Sponsor roles | a `sponsor` role + `opencollective` | `read:org` on the token |
+| Sponsor roles | a `sponsor` role + `opencollective` | `read:org` + `read:user` on the token |
 | Documentation search | `gitbook` | `GITBOOK_TOKEN` |
 | Package registry and roles | `packages` | — |
 | Events in Discord | `events` | Manage Events permission |
@@ -523,7 +524,7 @@ What it needs depends on which features you turn on:
 | Feature | Access |
 | --- | --- |
 | Repositories, releases, issues, contributions | Contents: read, Metadata: read |
-| GitHub Sponsors | `read:org` on a **classic** token |
+| GitHub Sponsors | `read:org` + `read:user` on a **classic** token |
 | Escalation (Discord → issue) | Issues: write |
 | Showcase and FAQ promotion | Contents: write, Pull requests: write |
 
@@ -532,7 +533,7 @@ able to write to your repositories, leave escalation, showcase, and FAQ
 unconfigured and use a read-only token.
 
 Sponsors is the awkward one: the GraphQL sponsorship API wants a classic token
-with `read:org`. If `/sponsors` comes back empty while the collective shows
+with `read:org` and `read:user`. If `/sponsors` comes back empty while the collective shows
 backers, that scope is the first thing to check — the sync logs the failure and
 carries on rather than wiping stored sponsors.
 
@@ -703,7 +704,7 @@ Failing that, check the member has linked GitHub — without a link there is no
 identity to evaluate.
 
 **`/sponsors` is empty but the collective has backers.** Usually token scope;
-GitHub Sponsors needs a classic token with `read:org`. The sync logs the
+GitHub Sponsors needs a classic token with `read:org` and `read:user`. The sync logs the
 failure and deliberately leaves stored sponsors untouched, so an API problem
 never looks like everybody cancelling at once.
 
