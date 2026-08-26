@@ -1,0 +1,18 @@
+<svg width="1360" height="480" viewBox="0 0 1360 480" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mergecord banner">
+  <rect width="1360" height="480" fill="#060807"/>
+  <!-- The graph, oversized and bleeding off the right edge. -->
+  <g transform="translate(880,64) scale(1.6)">
+    <rect x="52" y="36" width="28" height="28" fill="#34d370"/>
+    <rect x="176" y="36" width="28" height="28" fill="#34d370"/>
+    <path d="M 66 64 L 66 188" stroke="#34d370" stroke-width="20"/>
+    <path d="M 190 64 L 190 110 L 76 110" stroke="#34d370" stroke-width="20" fill="none"/>
+    <rect x="46" y="188" width="40" height="40" fill="#34d370"/>
+    <rect x="150" y="188" width="60" height="14" fill="#1c2b21"/>
+  </g>
+  <!-- Faint continuation of the graph grid, left of the mark. -->
+  <path d="M 0 240 L 820 240" stroke="#14201a" stroke-width="6"/>
+  <path d="M 300 240 L 300 480" stroke="#14201a" stroke-width="6"/>
+  <text x="96" y="286" font-family="JetBrains Mono, Menlo, monospace" font-size="96" font-weight="700" fill="#d8e6dc">mergecord</text>
+  <rect x="668" y="206" width="44" height="88" fill="#34d370"/>
+  <text x="98" y="352" font-family="JetBrains Mono, Menlo, monospace" font-size="30" fill="#4a5950">github, live in your discord</text>
+</svg>
