@@ -12,6 +12,10 @@ project:
 github:
   organization: vale-cli
 
+  # GitHub Sponsors listings live on accounts, and Vale's is on its
+  # maintainer's personal account rather than the organization.
+  sponsors_account: jdkato
+
   # Contributions across every repository listed here roll up into one
   # contributor profile, and releases from all of them flow into one channel.
   repositories:

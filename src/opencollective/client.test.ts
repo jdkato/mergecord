@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { extractGithubLogin } from "./client.js";
+import { extractGithubLogin, monthlyValue } from "./client.js";
 
 describe("extractGithubLogin", () => {
   it("pulls the login out of a GitHub social link", () => {
@@ -32,5 +32,31 @@ describe("extractGithubLogin", () => {
   it("returns null when there are no links at all", () => {
     assert.equal(extractGithubLogin(null), null);
     assert.equal(extractGithubLogin([]), null);
+  });
+});
+
+describe("monthlyValue", () => {
+  const node = (frequency: string | null, cents: number | null) => ({
+    frequency,
+    amount: cents === null ? null : { valueInCents: cents },
+  });
+
+  it("passes monthly amounts through", () => {
+    assert.equal(monthlyValue(node("MONTHLY", 1000)), 1000);
+  });
+
+  it("spreads yearly amounts across twelve months", () => {
+    assert.equal(monthlyValue(node("YEARLY", 12000)), 1000);
+    assert.equal(monthlyValue(node("YEARLY", 10000)), 833);
+  });
+
+  it("gives one-time and unknown frequencies no recurring value", () => {
+    assert.equal(monthlyValue(node("ONETIME", 5000)), 0);
+    assert.equal(monthlyValue(node(null, 5000)), 0);
+  });
+
+  it("handles a missing amount", () => {
+    assert.equal(monthlyValue(node("MONTHLY", null)), 0);
+    assert.equal(monthlyValue(node("MONTHLY", 0)), 0);
   });
 });

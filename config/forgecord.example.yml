@@ -13,6 +13,11 @@ project:
 github:
   organization: vale-cli
 
+  # Optional. The account whose GitHub Sponsors are tracked, for projects
+  # whose sponsors listing lives on a maintainer's personal account rather
+  # than the organization. Defaults to the organization.
+  sponsors_account: jdkato
+
   # Contributions across every repository listed here roll up into one
   # contributor profile, and releases from all of them flow into one channel.
   repositories:

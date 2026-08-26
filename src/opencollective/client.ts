@@ -22,16 +22,14 @@ export interface OpenCollectiveMember {
   isActive: boolean;
 }
 
-interface MembersResponse {
+interface OrdersResponse {
   collective: {
-    members: {
+    orders: {
       totalCount: number;
       nodes: {
-        role: string;
-        since: string | null;
-        tier: { interval: string | null; amount: { valueInCents: number } | null } | null;
-        totalDonations: { valueInCents: number } | null;
-        account: {
+        frequency: string | null;
+        amount: { valueInCents: number } | null;
+        fromAccount: {
           id: string;
           slug: string;
           socialLinks: { type: string; url: string }[] | null;
@@ -41,17 +39,22 @@ interface MembersResponse {
   } | null;
 }
 
-const MEMBERS_QUERY = `
-  query CollectiveMembers($slug: String!, $limit: Int!, $offset: Int!) {
+/**
+ * Active subscriptions, not members. A recurring contribution on Open
+ * Collective does not need a named tier, so a backer's tier says nothing
+ * about whether they are currently giving — and `Member.isActive` stays true
+ * for one-time donors long after the fact. The orders connection is the one
+ * place that actually answers "who is giving right now, and how much".
+ */
+const ORDERS_QUERY = `
+  query CollectiveSubscriptions($slug: String!, $limit: Int!, $offset: Int!) {
     collective(slug: $slug) {
-      members(role: BACKER, limit: $limit, offset: $offset) {
+      orders(status: ACTIVE, onlyActiveSubscriptions: true, limit: $limit, offset: $offset) {
         totalCount
         nodes {
-          role
-          since
-          tier { interval amount { valueInCents } }
-          totalDonations { valueInCents }
-          account {
+          frequency
+          amount { valueInCents }
+          fromAccount {
             id
             slug
             socialLinks { type url }
@@ -95,7 +98,7 @@ export class OpenCollectiveClient {
     return body.data;
   }
 
-  /** Every backer of the configured collective, paginated. */
+  /** Everyone with an active recurring contribution to the collective. */
   async listMembers(): Promise<OpenCollectiveMember[]> {
     const members: OpenCollectiveMember[] = [];
     const limit = 100;
@@ -103,27 +106,25 @@ export class OpenCollectiveClient {
     let total = Infinity;
 
     while (offset < total) {
-      const data = await this.query<MembersResponse>(MEMBERS_QUERY, {
+      const data = await this.query<OrdersResponse>(ORDERS_QUERY, {
         slug: this.slug,
         limit,
         offset,
       });
 
-      const connection = data.collective?.members;
+      const connection = data.collective?.orders;
       if (!connection) break;
 
       total = connection.totalCount;
 
       for (const node of connection.nodes) {
-        if (!node.account) continue;
+        if (!node.fromAccount) continue;
         members.push({
-          accountId: node.account.id,
-          slug: node.account.slug,
-          githubLogin: extractGithubLogin(node.account.socialLinks),
+          accountId: node.fromAccount.id,
+          slug: node.fromAccount.slug,
+          githubLogin: extractGithubLogin(node.fromAccount.socialLinks),
           monthlyAmountCents: monthlyValue(node),
-          // A backer with no recurring tier has only given one-off; the
-          // sponsor service decides what that qualifies for.
-          isActive: monthlyValue(node) > 0,
+          isActive: true,
         });
       }
 
@@ -131,22 +132,23 @@ export class OpenCollectiveClient {
       offset += limit;
     }
 
-    this.log.info("Fetched Open Collective members", { count: members.length });
+    this.log.info("Fetched Open Collective subscriptions", { count: members.length });
     return members;
   }
 }
 
-/** Normalizes a tier to a monthly figure so providers compare on equal terms. */
-function monthlyValue(node: {
-  tier: { interval: string | null; amount: { valueInCents: number } | null } | null;
+/** Normalizes a subscription to a monthly figure so providers compare on equal terms. */
+export function monthlyValue(node: {
+  frequency: string | null;
+  amount: { valueInCents: number } | null;
 }): number {
-  const amount = node.tier?.amount?.valueInCents ?? 0;
+  const amount = node.amount?.valueInCents ?? 0;
   if (amount === 0) return 0;
 
-  switch (node.tier?.interval) {
-    case "month":
+  switch (node.frequency) {
+    case "MONTHLY":
       return amount;
-    case "year":
+    case "YEARLY":
       return Math.round(amount / 12);
     default:
       // One-time contributions carry no recurring monthly value.

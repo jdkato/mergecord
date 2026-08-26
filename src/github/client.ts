@@ -54,6 +54,7 @@ export class GitHubClient {
   private readonly rest: Octokit;
   private readonly gql: typeof graphql;
   private readonly org: string;
+  private readonly sponsorsLogin: string;
   private readonly repos: string[];
   private readonly externalRepos: string[];
   private readonly log = logger.child({ component: "github" });
@@ -62,6 +63,7 @@ export class GitHubClient {
     this.rest = new Octokit({ auth: token, userAgent: USER_AGENT });
     this.gql = graphql.defaults({ headers: { authorization: `token ${token}`, "user-agent": USER_AGENT } });
     this.org = config.github.organization;
+    this.sponsorsLogin = config.github.sponsorsAccount;
     this.repos = config.github.repositories;
     this.externalRepos = config.github.externalRepositories;
   }
@@ -93,6 +95,11 @@ export class GitHubClient {
 
   get organization(): string {
     return this.org;
+  }
+
+  /** The account whose GitHub Sponsors are tracked; defaults to the organization. */
+  get sponsorsAccount(): string {
+    return this.sponsorsLogin;
   }
 
   /**

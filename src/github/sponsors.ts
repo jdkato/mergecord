@@ -3,7 +3,8 @@ import { logger } from "../util/logger.js";
 
 /**
  * GitHub Sponsors is only available through the GraphQL API. The query walks
- * the sponsorship connection for the configured organization and normalizes
+ * the sponsorship connection for the configured sponsors account — often a
+ * maintainer's personal account rather than the organization — and normalizes
  * each entry into the provider-neutral shape the sponsor service expects.
  */
 
@@ -76,7 +77,7 @@ export async function fetchGitHubSponsors(client: GitHubClient): Promise<GitHubS
     try {
       do {
         const response: SponsorsResponse = await client.graphqlQuery<SponsorsResponse>(sponsorsQuery(root), {
-          login: client.organization,
+          login: client.sponsorsAccount,
           cursor,
         });
 

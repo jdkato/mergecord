@@ -96,6 +96,12 @@ export const configSchema = z.object({
 
   github: z.object({
     organization: z.string().min(1),
+    /**
+     * The account whose GitHub Sponsors are tracked, when it is not the
+     * organization itself. Sponsors listings often live on a maintainer's
+     * personal account while the repositories live in an organization.
+     */
+    sponsors_account: z.string().min(1).optional(),
     repositories: z.array(repoName).min(1),
     /**
      * Repositories outside the organization to track for knowledge roles —
@@ -300,7 +306,13 @@ export interface RoleConfig {
 
 export interface ForgecordConfig {
   project: { name: string; url?: string };
-  github: { organization: string; repositories: string[]; externalRepositories: string[] };
+  github: {
+    organization: string;
+    /** The account whose Sponsors are tracked; defaults to the organization. */
+    sponsorsAccount: string;
+    repositories: string[];
+    externalRepositories: string[];
+  };
   openCollective?: { slug: string };
   discord: {
     guildId: string;
@@ -465,6 +477,7 @@ export function normalize(raw: RawConfig): ForgecordConfig {
     project: raw.project.url ? { name: raw.project.name, url: raw.project.url } : { name: raw.project.name },
     github: {
       organization: raw.github.organization,
+      sponsorsAccount: raw.github.sponsors_account ?? raw.github.organization,
       repositories: raw.github.repositories,
       externalRepositories: raw.github.external_repositories,
     },
