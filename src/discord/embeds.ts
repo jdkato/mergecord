@@ -213,6 +213,49 @@ export function contributorEmbed(config: ForgecordConfig, options: ContributorVi
   return embed.addFields(fields);
 }
 
+export function docsEmbed(
+  config: ForgecordConfig,
+  query: string,
+  results: { title: string; url: string | null; excerpt: string | null; ancestors: string[] }[],
+): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.info)
+    .setTitle(`Documentation — ${truncate(query, 200)}`)
+    .setFooter({ text: config.project.name });
+
+  if (results.length === 0) {
+    return embed.setDescription(
+      `Nothing in the documentation matched that. Try fewer or more general words.`,
+    );
+  }
+
+  for (const result of results.slice(0, 5)) {
+    // The breadcrumb is what makes two similarly named pages distinguishable.
+    const heading = result.ancestors.length > 0
+      ? `${result.ancestors.join(" › ")} › ${result.title}`
+      : result.title;
+
+    const value = [
+      result.excerpt ? truncate(collapseWhitespace(result.excerpt), 300) : null,
+      result.url ? `[Open](${result.url})` : null,
+    ]
+      .filter((line): line is string => Boolean(line))
+      .join("\n");
+
+    embed.addFields({
+      name: truncate(heading, 256),
+      value: value || "_No preview available._",
+    });
+  }
+
+  return embed;
+}
+
+/** Search excerpts arrive with newlines and runs of spaces that waste an embed. */
+export function collapseWhitespace(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
 export function issuesEmbed(
   config: ForgecordConfig,
   issues: IssueSummary[],

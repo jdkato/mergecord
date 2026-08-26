@@ -29,6 +29,8 @@ Discord a useful interface to the project itself.
   nothing else.
 - **Promotes Discord discussions into GitHub issues**, so a good idea raised in
   chat does not scroll away.
+- **Searches the project documentation** from Discord, so questions the docs
+  already answer get a link instead of a retype.
 - **Reconciles everything periodically**, so a missed webhook repairs itself.
 
 Multi-repository projects are the default assumption. A contributor who opens
@@ -46,6 +48,7 @@ has one unified profile.
 | `/releases [repository]` | anyone | Recent releases |
 | `/issues [label]` | anyone | Open issues, filterable by label |
 | `/sponsors` | anyone | Who is supporting the project |
+| `/docs [query]` | anyone | Search the documentation (needs GitBook configured) |
 | `/help` | anyone | Command overview |
 | `/recognize` | Manage Roles | Grant a role for work GitHub cannot measure |
 | `/unrecognize` | Manage Roles | Withdraw a manual grant |
@@ -209,6 +212,27 @@ other direction would expose someone who asked not to be named.
 independently. If you want highest-tier-only, that is a change to
 `decideRoles`, not a config option.
 
+## Documentation search
+
+Point Forgecord at a GitBook space and `/docs` searches it from Discord,
+returning ranked pages with matching excerpts and a breadcrumb.
+
+```yaml
+gitbook:
+  space_id: "${GITBOOK_SPACE_ID}"
+  site_url: https://vale.sh
+```
+
+Set `GITBOOK_TOKEN` to an API token with read access to the space. Omit the
+whole `gitbook` block and the command is not registered at all, rather than
+appearing only to say it is unavailable.
+
+**Set `site_url`.** The GitBook search API returns only `urls.app`, which
+points into the GitBook application — a reader without edit access hits a wall.
+`site_url` is what turns results into links a community member can actually
+open; the app URL is used only when nothing better exists. Forgecord warns at
+startup if the space is configured without it.
+
 ## Escalating a discussion
 
 Right-click any message → **Apps → Create GitHub Issue**. A modal opens
@@ -300,6 +324,7 @@ src/
 ├── contributors/    Contribution tracking and profiles
 ├── dashboard/       Persistent project status message
 ├── discord/         Client, role decisions, embeds, commands
+├── gitbook/         Documentation search
 ├── github/          REST and GraphQL clients, webhooks, event handling
 ├── http/            OAuth callback and webhook endpoint
 ├── identity/        GitHub OAuth account linking
@@ -322,8 +347,9 @@ persistent project dashboard, issue discovery, release discussion threads,
 manual recognition for non-code contributions, the curated project feed, and
 richer contributor profiles.
 
-**Phase 3 (in progress)** — Discord-to-GitHub issue escalation.
+**Phase 3 (in progress)** — Discord-to-GitHub issue escalation, GitBook
+documentation search.
 
 **Not yet built** — showcase promotion, GitHub Discussions integration, office
-hours automation, contributor onboarding, and additional funding or
-source-control providers.
+hours automation, contributor onboarding, and additional funding providers
+(Polar.sh is the obvious next one) or source-control platforms.

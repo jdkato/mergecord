@@ -102,6 +102,7 @@ export const helpCommand: Command = {
       "`/releases` — recent releases across all repositories",
       "`/issues [label]` — open issues, optionally filtered (try `good first issue`)",
       "`/sponsors` — who is supporting the project",
+      ...(ctx.config.gitbook ? ["`/docs [query]` — search the project documentation"] : []),
       "",
       `Tracking ${ctx.config.github.repositories.length} ` +
         `${ctx.config.github.repositories.length === 1 ? "repository" : "repositories"} ` +

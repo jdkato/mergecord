@@ -234,8 +234,11 @@ describe("the shipped example config", () => {
   // Guards against the documented config drifting away from the schema.
   const source = readFileSync(new URL("../../config/forgecord.example.yml", import.meta.url), "utf8");
 
+  /** Every variable the example expects, matching .env.example. */
+  const ENV = { DISCORD_GUILD_ID: "123456789", GITBOOK_SPACE_ID: "space-abc" };
+
   it("parses with the environment it documents", () => {
-    const config = parseConfig(source, { DISCORD_GUILD_ID: "123456789" });
+    const config = parseConfig(source, ENV);
 
     assert.equal(config.project.name, "Vale");
     assert.equal(config.discord.guildId, "123456789");
@@ -243,20 +246,37 @@ describe("the shipped example config", () => {
   });
 
   it("defines every role kind the bot supports", () => {
-    const config = parseConfig(source, { DISCORD_GUILD_ID: "1" });
+    const config = parseConfig(source, ENV);
     const kinds = new Set(config.roles.map((role) => role.criterion.kind));
 
     assert.deepEqual([...kinds].sort(), ["contribution", "manual", "sponsor"]);
   });
 
   it("makes Contributor permanent and Sponsor revocable", () => {
-    const config = parseConfig(source, { DISCORD_GUILD_ID: "1" });
+    const config = parseConfig(source, ENV);
 
     assert.equal(config.roles.find((role) => role.key === "contributor")?.permanent, true);
     assert.equal(config.roles.find((role) => role.key === "sponsor")?.permanent, false);
   });
 
-  it("fails helpfully when the documented environment is missing", () => {
-    assert.throws(() => parseConfig(source, {}), /DISCORD_GUILD_ID/);
+  it("sets a public docs site, so search results are openable", () => {
+    // Without this the /docs command links into the GitBook application.
+    const config = parseConfig(source, ENV);
+
+    assert.equal(config.gitbook?.spaceId, "space-abc");
+    assert.equal(config.gitbook?.siteUrl, "https://vale.sh");
+  });
+
+  it("names every variable it requires when the environment is empty", () => {
+    for (const variable of Object.keys(ENV)) {
+      const partial = { ...ENV };
+      delete (partial as Record<string, string>)[variable];
+
+      assert.throws(
+        () => parseConfig(source, partial),
+        new RegExp(variable),
+        `expected a missing ${variable} to be reported by name`,
+      );
+    }
   });
 });

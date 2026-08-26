@@ -7,6 +7,7 @@ import { createClient, registerInteractionHandler } from "./discord/client.js";
 import { getRoleResolver, type BotContext } from "./discord/context.js";
 import { GitHubClient } from "./github/client.js";
 import { updateDashboard } from "./dashboard/service.js";
+import { GitBookClient } from "./gitbook/client.js";
 import { createHttpServer } from "./http/server.js";
 import { LinkingService } from "./identity/linking.js";
 import { reconcileAll } from "./jobs/reconcile.js";
@@ -53,7 +54,23 @@ async function main(): Promise<void> {
     );
   }
 
-  const ctx: BotContext = { config, store, github, openCollective, linking, client };
+  const docs =
+    config.gitbook && secrets.gitbookToken
+      ? new GitBookClient({ token: secrets.gitbookToken, spaceId: config.gitbook.spaceId })
+      : null;
+
+  if (config.gitbook && !docs) {
+    log.warn("A GitBook space is configured but GITBOOK_TOKEN is not set; /docs will be unavailable");
+  }
+
+  if (config.gitbook && !config.gitbook.siteUrl) {
+    log.warn(
+      "gitbook.site_url is not set. Search results will link into the GitBook application, " +
+        "which community members without edit access cannot open.",
+    );
+  }
+
+  const ctx: BotContext = { config, store, github, openCollective, linking, docs, client };
 
   registerInteractionHandler(ctx);
 

@@ -82,6 +82,17 @@ roles:
     name: Community Helper
     manual: true
 
+# Optional. Enables /docs, which searches the project documentation from
+# Discord. Requires GITBOOK_TOKEN. Remove this block to drop the command.
+gitbook:
+  # The GitBook space to search, taken from the space's URL.
+  space_id: "${GITBOOK_SPACE_ID}"
+
+  # The published documentation site. Search results only carry GitBook
+  # application URLs, which readers without edit access cannot open, so set
+  # this to make the links usable.
+  site_url: https://vale.sh
+
 escalation:
   # Turning a Discord message into a GitHub issue is the one thing Forgecord
   # writes to GitHub, so it needs a GITHUB_TOKEN with issue write access.

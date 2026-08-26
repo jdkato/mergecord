@@ -79,6 +79,19 @@ export const configSchema = z.object({
 
   roles: z.record(z.string().min(1), roleDefinition).default({}),
 
+  gitbook: z
+    .object({
+      /** The GitBook space to search. Found in the space's URL or via the API. */
+      space_id: z.string().min(1),
+      /**
+       * Public documentation site, e.g. https://vale.sh. Search results only
+       * carry GitBook application URLs, which anyone without edit access
+       * cannot open, so this is what makes the links usable.
+       */
+      site_url: z.string().url().optional(),
+    })
+    .optional(),
+
   escalation: z
     .object({
       /**
@@ -177,6 +190,7 @@ export interface ForgecordConfig {
     channels: { releases?: string; projectFeed?: string; status?: string };
   };
   roles: RoleConfig[];
+  gitbook?: { spaceId: string; siteUrl: string | null };
   escalation: {
     /** Null when no default is configured and the project has several repos. */
     defaultRepository: string | null;
@@ -302,6 +316,10 @@ export function normalize(raw: RawConfig): ForgecordConfig {
   };
 
   if (raw.opencollective) config.openCollective = raw.opencollective;
+
+  if (raw.gitbook) {
+    config.gitbook = { spaceId: raw.gitbook.space_id, siteUrl: raw.gitbook.site_url ?? null };
+  }
 
   return config;
 }

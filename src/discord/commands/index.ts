@@ -1,5 +1,6 @@
 import type { BotContext } from "../context.js";
 import { contributorCommand, helpCommand } from "./contributor.js";
+import { docsCommand } from "./docs.js";
 import { escalateCommand, escalateModalHandler } from "./escalate.js";
 import { linkCommand, unlinkCommand } from "./link.js";
 import { issuesCommand, projectCommand, releasesCommand, sponsorsCommand } from "./project.js";
@@ -23,6 +24,10 @@ export function buildCommands(ctx: BotContext): Command[] {
     sponsorsCommand,
     helpCommand,
   ];
+
+  // Only offered when a GitBook space is configured, so the command does not
+  // appear only to say it is unavailable.
+  if (ctx.config.gitbook) commands.push(docsCommand);
 
   // Recognition commands are built from config so their role choices match the
   // roles this project actually defines.
