@@ -133,6 +133,15 @@ export interface Store {
   getScheduledEvent(key: string): Promise<{ discordEventId: string; startsAt: Date } | null>;
   forgetScheduledEvent(key: string): Promise<void>;
 
+  /* Showcase -------------------------------------------------------------- */
+  recordPromotion(record: {
+    discordMessageId: string;
+    pullRequestUrl: string;
+    pullRequestNumber: number;
+    promotedBy: string;
+  }): Promise<void>;
+  getPromotion(discordMessageId: string): Promise<{ url: string; number: number } | null>;
+
   /* Escalation ----------------------------------------------------------- */
   recordEscalation(record: Omit<EscalationRecord, "escalatedAt">): Promise<void>;
   getEscalation(discordMessageId: string): Promise<EscalationRecord | null>;

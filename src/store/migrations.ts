@@ -137,6 +137,18 @@ export const MIGRATIONS: string[] = [
     created_at        INTEGER NOT NULL
   );
   `,
+
+  // 7 — showcase posts promoted to the adopters list, so one post cannot open
+  // two pull requests.
+  `
+  CREATE TABLE promoted_messages (
+    discord_message_id TEXT PRIMARY KEY,
+    pull_request_url   TEXT NOT NULL,
+    pull_request_number INTEGER NOT NULL,
+    promoted_by        TEXT NOT NULL,
+    promoted_at        INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function migrate(db: Database): number {

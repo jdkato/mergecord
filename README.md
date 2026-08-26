@@ -35,6 +35,8 @@ Discord a useful interface to the project itself.
   newly listed packages.
 - **Publishes project events as native Discord scheduled events**, so office
   hours get RSVPs and reminders.
+- **Promotes showcase posts into a pull request** adding the project to its own
+  adopters list.
 - **Reconciles everything periodically**, so a missed webhook repairs itself.
 
 Multi-repository projects are the default assumption. A contributor who opens
@@ -58,8 +60,9 @@ has one unified profile.
 | `/recognize` | Manage Roles | Grant a role for work GitHub cannot measure |
 | `/unrecognize` | Manage Roles | Withdraw a manual grant |
 
-Plus one right-click action: **Apps → Create GitHub Issue** on any message.
-See [Escalating a discussion](#escalating-a-discussion).
+Plus two right-click actions on any message, under **Apps**:
+**Create GitHub Issue** ([escalating a discussion](#escalating-a-discussion))
+and **Add to Showcase** ([promoting a showcase post](#promoting-a-showcase-post)).
 
 ## Setup
 
@@ -216,6 +219,38 @@ other direction would expose someone who asked not to be named.
 `Gold Sponsor`, because both criteria are satisfied and roles are evaluated
 independently. If you want highest-tier-only, that is a change to
 `decideRoles`, not a config option.
+
+## Promoting a showcase post
+
+Right-click a message → **Apps → Add to Showcase**. A modal opens prefilled
+from the post, and submitting it opens a pull request adding an entry to the
+site's adopters list.
+
+```yaml
+showcase:
+  repository: vale.sh
+  path: src/lib/data/adopters.json
+  categories:
+    - Developer tools
+    - Open source
+  allowed_roles:
+    - Maintainer
+```
+
+**The site's own validation rules are enforced before the pull request
+exists.** A pull request that fails the project's CI is worse than none at
+all — it moves work onto a maintainer instead of saving it. So the category
+must be one of the configured set, the context must read as a complete
+sentence, the URL must be https, and the name and URL must not already be
+listed. Failures come back in Discord saying what to change.
+
+Two details that keep the diff clean: the entry is inserted in
+case-insensitive name order rather than appended, and the file is written with
+the tab indentation it already uses, so the diff is the added entry and nothing
+else. The entry deliberately omits `avatar` — the site's sync script fetches it
+from the `github` field, so a pull request never has to carry an image.
+
+Needs a `GITHUB_TOKEN` with write access, as escalation does.
 
 ## Events
 
@@ -407,6 +442,7 @@ src/
 ├── opencollective/  Open Collective member data
 ├── packages/        Package registry and author recognition
 ├── releases/        Release announcements
+├── showcase/        Adopter entries and validation
 ├── sponsors/        Provider-neutral sponsorship
 ├── store/           Store interface and SQLite implementation
 └── util/            Logging and duration parsing
@@ -425,8 +461,8 @@ richer contributor profiles.
 
 **Phase 3 (in progress)** — Discord-to-GitHub issue escalation, GitBook
 documentation search, package registry and author recognition, project events
-as Discord scheduled events.
+as Discord scheduled events, showcase promotion.
 
-**Not yet built** — showcase promotion, GitHub Discussions integration,
-contributor onboarding, and additional funding providers (Polar.sh is the
-obvious next one) or source-control platforms.
+**Not yet built** — GitHub Discussions integration, contributor onboarding,
+and additional funding providers (Polar.sh is the obvious next one) or
+source-control platforms.

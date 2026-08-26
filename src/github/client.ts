@@ -261,6 +261,75 @@ export class GitHubClient {
     return { number: data.number, htmlUrl: data.html_url };
   }
 
+  /** Reads a file along with the blob SHA needed to update it. */
+  async getFileWithSha(repo: string, path: string): Promise<{ content: string; sha: string }> {
+    const { data } = await this.rest.repos.getContent({ owner: this.org, repo, path });
+
+    if (Array.isArray(data) || data.type !== "file" || typeof data.content !== "string") {
+      throw new Error(`${repo}/${path} is not a file`);
+    }
+
+    return {
+      content: Buffer.from(data.content, data.encoding as BufferEncoding).toString("utf8"),
+      sha: data.sha,
+    };
+  }
+
+  /**
+   * Opens a pull request changing a single file.
+   *
+   * The branch is cut from the repository's default branch at its current
+   * head, so the change is always proposed against what is actually there.
+   */
+  async openPullRequest(options: {
+    repo: string;
+    path: string;
+    content: string;
+    /** Blob SHA the change is based on; GitHub rejects a stale one. */
+    sha: string;
+    branch: string;
+    title: string;
+    body: string;
+    commitMessage: string;
+  }): Promise<{ number: number; htmlUrl: string }> {
+    const { data: repository } = await this.rest.repos.get({ owner: this.org, repo: options.repo });
+    const base = repository.default_branch;
+
+    const { data: ref } = await this.rest.git.getRef({
+      owner: this.org,
+      repo: options.repo,
+      ref: `heads/${base}`,
+    });
+
+    await this.rest.git.createRef({
+      owner: this.org,
+      repo: options.repo,
+      ref: `refs/heads/${options.branch}`,
+      sha: ref.object.sha,
+    });
+
+    await this.rest.repos.createOrUpdateFileContents({
+      owner: this.org,
+      repo: options.repo,
+      path: options.path,
+      message: options.commitMessage,
+      content: Buffer.from(options.content, "utf8").toString("base64"),
+      sha: options.sha,
+      branch: options.branch,
+    });
+
+    const { data: pull } = await this.rest.pulls.create({
+      owner: this.org,
+      repo: options.repo,
+      title: options.title,
+      body: options.body,
+      head: options.branch,
+      base,
+    });
+
+    return { number: pull.number, htmlUrl: pull.html_url };
+  }
+
   /** Raw GraphQL access, used by the Sponsors integration. */
   async graphqlQuery<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
     return this.gql<T>(query, variables);
