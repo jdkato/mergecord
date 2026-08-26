@@ -93,7 +93,8 @@ export function diagnose(guild: Guild, config: ForgecordConfig): SetupReport {
       ? guild.channels.cache.get(channel.reference)
       : guild.channels.cache.find(
           (candidate) =>
-            candidate.type === ChannelType.GuildText &&
+            (candidate.type === ChannelType.GuildText ||
+              candidate.type === ChannelType.GuildAnnouncement) &&
             candidate.name === channel.reference.replace(/^#/, ""),
         );
 

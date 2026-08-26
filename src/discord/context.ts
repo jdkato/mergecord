@@ -52,7 +52,8 @@ export async function resolveChannel(
     byId ??
     guild.channels.cache.find(
       (candidate) =>
-        candidate.type === ChannelType.GuildText && candidate.name === reference.replace(/^#/, ""),
+        (candidate.type === ChannelType.GuildText || candidate.type === ChannelType.GuildAnnouncement) &&
+        candidate.name === reference.replace(/^#/, ""),
     ) ??
     null;
 
