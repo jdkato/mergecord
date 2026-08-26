@@ -10,10 +10,10 @@ import {
 import type { MergecordConfig } from "../config/schema.js";
 import { isRecentJoin } from "../onboarding/service.js";
 import { logger } from "../util/logger.js";
-import { buildCommands, buildModalHandlers } from "./commands/index.js";
-import type { Command, ModalHandler } from "./commands/types.js";
+import { buildButtonHandlers, buildCommands, buildModalHandlers } from "./commands/index.js";
+import type { ButtonHandler, Command, ModalHandler } from "./commands/types.js";
 import { resolveChannel, type BotContext } from "./context.js";
-import { welcomeEmbed } from "./embeds.js";
+import { v2Payload, welcomeView } from "./embeds.js";
 
 const log = logger.child({ component: "discord" });
 
@@ -36,13 +36,14 @@ export function createClient(config: Pick<MergecordConfig, "onboarding">): Clien
 export function registerInteractionHandler(ctx: BotContext): void {
   const commands = new Map<string, Command>(buildCommands(ctx).map((command) => [command.name, command]));
   const modalHandlers: ModalHandler[] = buildModalHandlers();
+  const buttonHandlers: ButtonHandler[] = buildButtonHandlers();
 
   ctx.client.on(Events.InteractionCreate, async (interaction: Interaction) => {
     const label = describe(interaction);
     if (!label) return;
 
     try {
-      await dispatch(interaction, ctx, commands, modalHandlers);
+      await dispatch(interaction, ctx, commands, modalHandlers, buttonHandlers);
     } catch (error) {
       log.error("Interaction failed", {
         interaction: label,
@@ -78,7 +79,7 @@ export function registerWelcomeHandler(ctx: BotContext): void {
         return;
       }
 
-      await channel.send({ embeds: [welcomeEmbed(ctx.config, member.toString())] });
+      await channel.send(v2Payload(welcomeView(ctx.config, member.toString(), [])));
     } catch (error) {
       log.warn("Could not welcome a new member", {
         error: error instanceof Error ? error.message : String(error),
@@ -94,7 +95,18 @@ async function dispatch(
   ctx: BotContext,
   commands: Map<string, Command>,
   modalHandlers: ModalHandler[],
+  buttonHandlers: ButtonHandler[],
 ): Promise<void> {
+  if (interaction.isButton()) {
+    const handler = buttonHandlers.find((candidate) => candidate.customId === interaction.customId);
+    if (!handler) {
+      log.warn("Received a button click with no handler", { customId: interaction.customId });
+      return;
+    }
+    await handler.handle(interaction, ctx);
+    return;
+  }
+
   if (interaction.isModalSubmit()) {
     const prefix = interaction.customId.split(":")[0] ?? "";
     const handler = modalHandlers.find((candidate) => candidate.prefix === prefix);
@@ -144,6 +156,7 @@ function describe(interaction: Interaction): string | null {
   if (interaction.isMessageContextMenuCommand()) return `message:${interaction.commandName}`;
   if (interaction.isModalSubmit()) return `modal:${interaction.customId}`;
   if (interaction.isAutocomplete()) return `autocomplete:${interaction.commandName}`;
+  if (interaction.isButton()) return `button:${interaction.customId}`;
   return null;
 }
 

@@ -1,5 +1,6 @@
 import type {
   AutocompleteInteraction,
+  ButtonInteraction,
   ChatInputCommandInteraction,
   MessageContextMenuCommandInteraction,
   ModalSubmitInteraction,
@@ -28,6 +29,12 @@ export interface MessageCommand extends BaseCommand {
 }
 
 export type Command = ChatCommand | MessageCommand;
+
+/** Handles a button click, matched by the button's custom id. */
+export interface ButtonHandler {
+  customId: string;
+  handle(interaction: ButtonInteraction, ctx: BotContext): Promise<void>;
+}
 
 /**
  * Handles a modal submission. Modals arrive as their own interaction rather

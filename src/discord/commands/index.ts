@@ -11,7 +11,8 @@ import { issuesCommand, projectCommand, releasesCommand, sponsorsCommand } from 
 import { buildRecognizeCommand, buildUnrecognizeCommand } from "./recognize.js";
 import { setupCommand } from "./setup.js";
 import { showcaseCommand, showcaseModalHandler } from "./showcase.js";
-import type { Command, ModalHandler } from "./types.js";
+import { waveButtonHandler } from "./wave.js";
+import type { ButtonHandler, Command, ModalHandler } from "./types.js";
 
 export type { Command, ModalHandler } from "./types.js";
 
@@ -55,4 +56,8 @@ export function buildCommands(ctx: BotContext): Command[] {
 /** Modals arrive as their own interaction, so they are registered separately. */
 export function buildModalHandlers(): ModalHandler[] {
   return [escalateModalHandler, eventModalHandler, showcaseModalHandler, faqModalHandler];
+}
+
+export function buildButtonHandlers(): ButtonHandler[] {
+  return [waveButtonHandler];
 }

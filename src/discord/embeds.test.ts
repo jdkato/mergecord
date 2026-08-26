@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { linkifyReleaseNotes, releaseTitle } from "./embeds.js";
+import { linkifyReleaseNotes, parseWelcome, releaseTitle } from "./embeds.js";
 
 describe("releaseTitle", () => {
   it("appends the name only when it says something the tag does not", () => {
@@ -38,5 +38,23 @@ describe("linkifyReleaseNotes", () => {
       linkifyReleaseNotes("see color #ff0000 maybe", "vale-cli", "vale"),
       "see color #ff0000 maybe",
     );
+  });
+});
+
+describe("parseWelcome", () => {
+  it("finds the newcomer and the wavers", () => {
+    const texts = [
+      "Welcome, <@123>! This server is where Vale gets built and talked about.",
+      "-# 👋 <@456> <@789>",
+    ];
+    assert.deepEqual(parseWelcome(texts), { mention: "<@123>", wavers: ["<@456>", "<@789>"] });
+  });
+
+  it("handles a card nobody has waved on yet", () => {
+    assert.deepEqual(parseWelcome(["Welcome, <@123>! Hi."]), { mention: "<@123>", wavers: [] });
+  });
+
+  it("returns null for a message that is not a welcome", () => {
+    assert.deepEqual(parseWelcome(["## 📦 New package"]), { mention: null, wavers: [] });
   });
 });

@@ -398,15 +398,50 @@ export function onboardingEmbed(
   return embed.addFields({ name: "Where to look", value: pointers.join("\n") });
 }
 
-export function welcomeEmbed(config: MergecordConfig, mention: string): EmbedBuilder {
-  return new EmbedBuilder()
-    .setColor(COLORS.contributor)
-    .setDescription(
+/** The waves line is parsed back out of the message on every click. */
+export const WAVE_PREFIX = "-# 👋 ";
+
+/**
+ * The welcome card: greeting, a wave button, and — once anyone has used it —
+ * a line naming everyone who waved, edited in place so a popular arrival
+ * never turns into a pile of messages.
+ */
+export function welcomeView(config: MergecordConfig, mention: string, wavers: string[]): ContainerBuilder {
+  const container = new ContainerBuilder().setAccentColor(COLORS.contributor);
+
+  container.addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(
       `Welcome, ${mention}! This server is where ${config.project.name} gets built and talked about.\n\n` +
-        "Run `/contribute` whenever you want a place to start, or `/link github` to have your " +
+        "Run \`/contribute\` whenever you want a place to start, or \`/link github\` to have your " +
         "contributions recognized here.",
-    )
-    .setFooter({ text: config.project.name });
+    ),
+  );
+
+  if (wavers.length > 0) {
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`${WAVE_PREFIX}${wavers.join(" ")}`));
+  }
+
+  container.addActionRowComponents(
+    new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder().setCustomId("wave").setStyle(ButtonStyle.Secondary).setEmoji("👋").setLabel("Wave to say hi"),
+    ),
+  );
+
+  return container;
+}
+
+/**
+ * Reads the newcomer and the wavers back out of a welcome card's text, so a
+ * click needs no storage: the message is the state.
+ */
+export function parseWelcome(texts: string[]): { mention: string | null; wavers: string[] } {
+  const greeting = texts.find((text) => text.startsWith("Welcome, "));
+  const mention = greeting ? (/<@!?\d+>/.exec(greeting)?.[0] ?? null) : null;
+
+  const waveLine = texts.find((text) => text.startsWith(WAVE_PREFIX));
+  const wavers = waveLine ? (waveLine.slice(WAVE_PREFIX.length).match(/<@!?\d+>/g) ?? []) : [];
+
+  return { mention, wavers };
 }
 
 export function newPackageView(
