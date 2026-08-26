@@ -7,6 +7,7 @@ import {
   SectionBuilder,
   SeparatorBuilder,
   TextDisplayBuilder,
+  MessageFlags,
   type APIEmbedField,
 } from "discord.js";
 
@@ -61,80 +62,115 @@ export function releaseEmbed(config: ForgecordConfig, release: ReleaseSummary): 
   return embed;
 }
 
-export function firstContributionEmbed(
+
+/** Wraps a container as the payload a V2 announcement send expects. */
+export function v2Payload(container: ContainerBuilder): {
+  components: ContainerBuilder[];
+  flags: MessageFlags.IsComponentsV2;
+} {
+  return { components: [container], flags: MessageFlags.IsComponentsV2 };
+}
+
+/** The shape every feed announcement shares: content, then a quiet footer. */
+function announcementView(color: number, content: string, footer: string): ContainerBuilder {
+  return new ContainerBuilder()
+    .setAccentColor(color)
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(content),
+      new TextDisplayBuilder().setContent(`-# ${footer}`),
+    );
+}
+
+/** The announcement form of a release; /releases replies keep the embed. */
+export function releaseView(config: ForgecordConfig, release: ReleaseSummary): ContainerBuilder {
+  const name = release.name?.trim();
+  const title = name ? `${release.repository} ${release.tagName} — ${name}` : `${release.repository} ${release.tagName}`;
+
+  const container = new ContainerBuilder().setAccentColor(COLORS.release);
+  container.addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(`## [${truncate(title, 200)}](${release.htmlUrl})`),
+  );
+  if (release.body?.trim()) {
+    // V2 shares a 4000-character budget across the whole message.
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(truncate(release.body.trim(), 3200)));
+  }
+
+  const footer = [
+    release.author ? `by [${release.author.login}](https://github.com/${release.author.login})` : null,
+    release.publishedAt ? relativeTimestamp(release.publishedAt) : null,
+    release.prerelease ? "prerelease" : null,
+    config.project.name,
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(" · ");
+  container.addSeparatorComponents(new SeparatorBuilder());
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# ${footer}`));
+
+  return container;
+}
+
+export function firstContributionView(
   config: ForgecordConfig,
   contributor: { login: string; mention: string | null },
   pr: { repository: string; number: number; title: string; htmlUrl: string },
-): EmbedBuilder {
+): ContainerBuilder {
   const who = contributor.mention ?? `\`@${contributor.login}\``;
 
-  return new EmbedBuilder()
-    .setColor(COLORS.contributor)
-    .setTitle("🎉 New contributor!")
-    .setDescription(
+  return announcementView(
+    COLORS.contributor,
+    `## 🎉 New contributor!\n` +
       `${who} just had their first contribution merged into \`${pr.repository}\`.\n\n` +
-        `**[#${pr.number} — ${truncate(pr.title, 180)}](${pr.htmlUrl})**`,
-    )
-    .setFooter({ text: config.project.name })
-    .setTimestamp(new Date());
+      `**[#${pr.number} — ${truncate(pr.title, 180)}](${pr.htmlUrl})**`,
+    config.project.name,
+  );
 }
 
-export function milestoneEmbed(
+export function milestoneView(
   config: ForgecordConfig,
   contributor: { login: string; mention: string | null },
   milestone: number,
-): EmbedBuilder {
+): ContainerBuilder {
   const who = contributor.mention ?? `\`@${contributor.login}\``;
 
-  return new EmbedBuilder()
-    .setColor(COLORS.contributor)
-    .setTitle("🎈 Contribution milestone")
-    .setDescription(`${who} has now had **${milestone}** contributions merged into ${config.project.name}.`)
-    .setFooter({ text: config.project.name })
-    .setTimestamp(new Date());
+  return announcementView(
+    COLORS.contributor,
+    `## 🎈 Contribution milestone\n` +
+      `${who} has now had **${milestone}** contributions merged into ${config.project.name}.`,
+    config.project.name,
+  );
 }
 
-export function newSponsorEmbed(
+export function newSponsorView(
   config: ForgecordConfig,
   sponsor: { login: string | null; mention: string | null },
-): EmbedBuilder {
+): ContainerBuilder {
   // A private sponsor is acknowledged without being identified, and no amount
   // is shown for anyone.
   const who = sponsor.mention ?? (sponsor.login ? `[@${sponsor.login}](https://github.com/${sponsor.login})` : null);
 
-  return new EmbedBuilder()
-    .setColor(COLORS.sponsor)
-    .setTitle("💜 New sponsor")
-    .setDescription(
-      who
+  return announcementView(
+    COLORS.sponsor,
+    `## 💜 New sponsor\n` +
+      (who
         ? `${who} is now supporting ${config.project.name}. Thank you!`
-        : `Someone new is supporting ${config.project.name}. Thank you!`,
-    )
-    .setFooter({ text: config.project.name })
-    .setTimestamp(new Date());
+        : `Someone new is supporting ${config.project.name}. Thank you!`),
+    config.project.name,
+  );
 }
 
-export function significantPullRequestEmbed(
+export function significantPullRequestView(
   config: ForgecordConfig,
   contributor: { login: string; mention: string | null },
   pr: { repository: string; number: number; title: string; htmlUrl: string; labels: string[] },
-): EmbedBuilder {
+): ContainerBuilder {
   const who = contributor.mention ?? `\`@${contributor.login}\``;
+  const labels = pr.labels.length > 0 ? `\n${truncate(pr.labels.join(", "), 200)}` : "";
 
-  const embed = new EmbedBuilder()
-    .setColor(COLORS.release)
-    .setTitle("🔧 Merged")
-    .setDescription(
-      `**[\`${pr.repository}\` #${pr.number} — ${truncate(pr.title, 160)}](${pr.htmlUrl})**\n\nby ${who}`,
-    )
-    .setFooter({ text: config.project.name })
-    .setTimestamp(new Date());
-
-  if (pr.labels.length > 0) {
-    embed.addFields({ name: "Labels", value: truncate(pr.labels.join(", "), FIELD_VALUE_LIMIT) });
-  }
-
-  return embed;
+  return announcementView(
+    COLORS.release,
+    `## 🔧 Merged\n**[\`${pr.repository}\` #${pr.number} — ${truncate(pr.title, 160)}](${pr.htmlUrl})**\nby ${who}${labels}`,
+    config.project.name,
+  );
 }
 
 export interface ContributorView {
@@ -303,50 +339,35 @@ export function welcomeEmbed(config: ForgecordConfig, mention: string): EmbedBui
     .setFooter({ text: config.project.name });
 }
 
-export function newPackageEmbed(
+export function newPackageView(
   config: ForgecordConfig,
   entry: { name: string; description: string | null; homepage: string | null; repository: string | null; tags: string[] },
-): EmbedBuilder {
-  const embed = new EmbedBuilder()
-    .setColor(COLORS.contributor)
-    .setTitle(`📦 New package: ${truncate(entry.name, 200)}`)
-    .setFooter({ text: config.project.name })
-    .setTimestamp(new Date());
+): ContainerBuilder {
+  const title = entry.homepage
+    ? `## 📦 New package: [${truncate(entry.name, 200)}](${entry.homepage})`
+    : `## 📦 New package: ${truncate(entry.name, 200)}`;
 
-  if (entry.homepage) embed.setURL(entry.homepage);
-  if (entry.description) embed.setDescription(truncate(entry.description, 1000));
+  const lines = [title];
+  if (entry.description) lines.push(truncate(entry.description, 1000));
+  const details = [
+    entry.repository ? `Maintained by [${entry.repository}](https://github.com/${entry.repository})` : null,
+    entry.tags.length > 0 ? entry.tags.join(", ") : null,
+  ].filter((part): part is string => Boolean(part));
+  if (details.length > 0) lines.push(details.join(" · "));
 
-  if (entry.repository) {
-    embed.addFields({
-      name: "Maintained by",
-      value: `[${entry.repository}](https://github.com/${entry.repository})`,
-      inline: true,
-    });
-  }
-
-  if (entry.tags.length > 0) {
-    embed.addFields({ name: "Tags", value: entry.tags.join(", "), inline: true });
-  }
-
-  return embed;
+  return announcementView(COLORS.contributor, lines.join("\n"), config.project.name);
 }
 
-export function newStyleRepoEmbed(
+export function newStyleRepoView(
   config: ForgecordConfig,
   repo: { fullName: string; description: string | null; url: string; stars: number },
   topic: string,
-): EmbedBuilder {
-  const embed = new EmbedBuilder()
-    .setColor(COLORS.info)
-    .setTitle(`🧩 New style repository: ${truncate(repo.fullName, 200)}`)
-    .setURL(repo.url)
-    .setFooter({ text: `${config.project.name} — tagged ${topic}` })
-    .setTimestamp(new Date());
+): ContainerBuilder {
+  const lines = [`## 🧩 New style repository: [${truncate(repo.fullName, 200)}](${repo.url})`];
+  if (repo.description) lines.push(truncate(repo.description, 1000));
+  if (repo.stars > 0) lines.push(`⭐ ${repo.stars}`);
 
-  if (repo.description) embed.setDescription(truncate(repo.description, 1000));
-  if (repo.stars > 0) embed.addFields({ name: "Stars", value: String(repo.stars), inline: true });
-
-  return embed;
+  return announcementView(COLORS.info, lines.join("\n"), `${config.project.name} — tagged ${topic}`);
 }
 
 export function packagesEmbed(

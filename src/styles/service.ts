@@ -1,5 +1,5 @@
 import { resolveChannel, type BotContext } from "../discord/context.js";
-import { newStyleRepoEmbed } from "../discord/embeds.js";
+import { newStyleRepoView, v2Payload } from "../discord/embeds.js";
 import type { TopicRepository } from "../github/client.js";
 import { logger } from "../util/logger.js";
 
@@ -77,7 +77,7 @@ async function announceStyleRepo(
     return false;
   }
 
-  await channel.send({ embeds: [newStyleRepoEmbed(ctx.config, repo, topic)] });
+  await channel.send(v2Payload(newStyleRepoView(ctx.config, repo, topic)));
   log.info("Announced a newly tagged style repository", { repository: repo.fullName });
 
   return true;

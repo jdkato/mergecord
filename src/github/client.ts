@@ -156,19 +156,25 @@ export class GitHubClient {
   async recentIssueResolution(windowDays = 90): Promise<{ opened: number; closed: number }> {
     const since = new Date(Date.now() - windowDays * 86_400_000).toISOString().slice(0, 10);
 
-    const counts = await this.fanOut("Measuring issue resolution", async (repo) => {
-      const base = `repo:${this.org}/${repo} type:issue created:>=${since}`;
-      const [opened, closed] = await Promise.all([
-        this.rest.search.issuesAndPullRequests({ q: base, per_page: 1 }),
-        this.rest.search.issuesAndPullRequests({ q: `${base} is:closed`, per_page: 1 }),
-      ]);
-      return [{ opened: opened.data.total_count, closed: closed.data.total_count }];
-    });
+    // Multiple repo: qualifiers OR together, so a handful of batched queries
+    // covers every repository. Per-repo fan-out was tried first and fell to
+    // the search rate limit the day the repository list grew past a few.
+    const total = { opened: 0, closed: 0 };
+    for (const batch of chunkTerms(this.repos.map((repo) => `repo:${this.org}/${repo}`))) {
+      const base = `${batch.join(" ")} type:issue created:>=${since}`;
+      try {
+        const opened = await this.rest.search.issuesAndPullRequests({ q: base, per_page: 1 });
+        const closed = await this.rest.search.issuesAndPullRequests({ q: `${base} is:closed`, per_page: 1 });
+        total.opened += opened.data.total_count;
+        total.closed += closed.data.total_count;
+      } catch (error) {
+        this.log.warn("Measuring issue resolution failed for one batch", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
 
-    return counts.reduce(
-      (sum, entry) => ({ opened: sum.opened + entry.opened, closed: sum.closed + entry.closed }),
-      { opened: 0, closed: 0 },
-    );
+    return total;
   }
 
   /** Every repository carrying a topic, for ecosystem discovery. */
@@ -471,4 +477,27 @@ function toReleaseSummary(
 
 function isNotFound(error: unknown): boolean {
   return typeof error === "object" && error !== null && "status" in error && error.status === 404;
+}
+
+/**
+ * Groups search terms into batches that stay inside GitHub's 256-character
+ * query limit, leaving room for the qualifiers appended after them.
+ */
+export function chunkTerms(terms: string[], budget = 180): string[][] {
+  const chunks: string[][] = [];
+  let current: string[] = [];
+  let length = 0;
+
+  for (const term of terms) {
+    if (current.length > 0 && length + term.length + 1 > budget) {
+      chunks.push(current);
+      current = [];
+      length = 0;
+    }
+    current.push(term);
+    length += term.length + 1;
+  }
+
+  if (current.length > 0) chunks.push(current);
+  return chunks;
 }

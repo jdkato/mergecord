@@ -141,6 +141,16 @@ roles:
     color: "#ED4245"
     manual: true
 
+  # Major backers — $1000+ in total support through any provider. Totals
+  # across one-time gifts have no automatic criterion, so this is granted by
+  # hand; it also opens the priority support channel, alongside the Pro and
+  # Team roles Polar manages itself.
+  partner:
+    name: Partner
+    color: "#FEE75C"
+    hoist: true
+    manual: true
+
 # Lets maintainers fold a good Discord answer back into the docs FAQ as a
 # pull request. Needs a GITHUB_TOKEN with write access.
 faq:

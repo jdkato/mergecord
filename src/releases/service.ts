@@ -1,7 +1,7 @@
 import { ChannelType, type TextBasedChannel } from "discord.js";
 
 import { resolveChannel, type BotContext } from "../discord/context.js";
-import { releaseEmbed } from "../discord/embeds.js";
+import { releaseView, v2Payload } from "../discord/embeds.js";
 import type { ReleaseSummary } from "../github/client.js";
 import { logger } from "../util/logger.js";
 
@@ -31,7 +31,7 @@ export async function announceRelease(ctx: BotContext, release: ReleaseSummary):
 
   if (!("send" in channel) || typeof channel.send !== "function") return false;
 
-  const message = await channel.send({ embeds: [releaseEmbed(ctx.config, release)] });
+  const message = await channel.send(v2Payload(releaseView(ctx.config, release)));
 
   // A thread keeps release discussion attached to the release instead of
   // scattering it through the channel.

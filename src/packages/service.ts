@@ -1,5 +1,5 @@
 import { resolveChannel, type BotContext } from "../discord/context.js";
-import { newPackageEmbed } from "../discord/embeds.js";
+import { newPackageView, v2Payload } from "../discord/embeds.js";
 import { logger } from "../util/logger.js";
 import { countByOwner, fetchRegistry, type RegistryEntry } from "./registry.js";
 
@@ -82,7 +82,7 @@ async function announcePackage(ctx: BotContext, entry: RegistryEntry): Promise<b
     return false;
   }
 
-  await channel.send({ embeds: [newPackageEmbed(ctx.config, entry)] });
+  await channel.send(v2Payload(newPackageView(ctx.config, entry)));
   log.info("Announced a newly registered package", { package: entry.name, owner: entry.owner });
 
   return true;

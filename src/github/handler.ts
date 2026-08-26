@@ -1,10 +1,11 @@
 import { milestoneReached, recordMergedPullRequest } from "../contributors/service.js";
 import { fetchMember, resolveChannel, type BotContext } from "../discord/context.js";
 import {
-  firstContributionEmbed,
-  milestoneEmbed,
-  newSponsorEmbed,
-  significantPullRequestEmbed,
+  firstContributionView,
+  milestoneView,
+  newSponsorView,
+  significantPullRequestView,
+  v2Payload,
 } from "../discord/embeds.js";
 import { announceRelease } from "../releases/service.js";
 import { reconcileMember } from "../jobs/reconcile.js";
@@ -107,19 +108,19 @@ async function handleMergedPullRequest(
   if (isFirstContribution) {
     // Claim the first-contribution milestone so a redelivery cannot announce twice.
     if (await ctx.store.markMilestoneAnnounced(event.author.id, 1)) {
-      await postToFeed(ctx, firstContributionEmbed(ctx.config, contributor, event));
+      await postToFeed(ctx, firstContributionView(ctx.config, contributor, event));
     }
     return;
   }
 
   const milestone = milestoneReached(total);
   if (milestone && milestone > 1 && (await ctx.store.markMilestoneAnnounced(event.author.id, milestone))) {
-    await postToFeed(ctx, milestoneEmbed(ctx.config, contributor, milestone));
+    await postToFeed(ctx, milestoneView(ctx.config, contributor, milestone));
     return;
   }
 
   if (isSignificant(ctx, event.labels)) {
-    await postToFeed(ctx, significantPullRequestEmbed(ctx.config, contributor, event));
+    await postToFeed(ctx, significantPullRequestView(ctx.config, contributor, event));
   }
 }
 
@@ -180,7 +181,7 @@ async function maybeWelcomeSponsor(
 
   await postToFeed(
     ctx,
-    newSponsorEmbed(ctx.config, {
+    newSponsorView(ctx.config, {
       login: event.isPrivate ? null : event.login,
       mention: member ? member.toString() : null,
     }),
@@ -191,7 +192,7 @@ async function maybeWelcomeSponsor(
  * Posts to the project feed, falling back to the releases channel. The feed is
  * deliberately curated: only events worth interrupting people for reach it.
  */
-async function postToFeed(ctx: BotContext, embed: { toJSON(): unknown }): Promise<void> {
+async function postToFeed(ctx: BotContext, view: Parameters<typeof v2Payload>[0]): Promise<void> {
   const channel =
     (await resolveChannel(ctx, ctx.config.discord.channels.projectFeed)) ??
     (await resolveChannel(ctx, ctx.config.discord.channels.releases));
@@ -201,5 +202,5 @@ async function postToFeed(ctx: BotContext, embed: { toJSON(): unknown }): Promis
     return;
   }
 
-  await channel.send({ embeds: [embed as never] });
+  await channel.send(v2Payload(view));
 }
