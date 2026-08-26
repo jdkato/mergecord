@@ -92,6 +92,11 @@ export const configSchema = z.object({
   project: z.object({
     name: z.string().min(1),
     url: z.string().url().optional(),
+    /** X (Twitter) handle, without the @ — used only to invite follows. */
+    twitter: z
+      .string()
+      .regex(/^[A-Za-z0-9_]{1,15}$/, "Expected a bare X handle, without the @")
+      .optional(),
   }),
 
   github: z.object({
@@ -320,7 +325,7 @@ export interface RoleConfig {
 }
 
 export interface ForgecordConfig {
-  project: { name: string; url?: string };
+  project: { name: string; url?: string; twitter?: string };
   github: {
     organization: string;
     /** The account whose Sponsors are tracked; defaults to the organization. */
@@ -490,7 +495,11 @@ export function normalize(raw: RawConfig): ForgecordConfig {
   }
 
   const config: ForgecordConfig = {
-    project: raw.project.url ? { name: raw.project.name, url: raw.project.url } : { name: raw.project.name },
+    project: {
+      name: raw.project.name,
+      ...(raw.project.url ? { url: raw.project.url } : {}),
+      ...(raw.project.twitter ? { twitter: raw.project.twitter } : {}),
+    },
     github: {
       organization: raw.github.organization,
       sponsorsAccount: raw.github.sponsors_account ?? raw.github.organization,

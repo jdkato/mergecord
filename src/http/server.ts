@@ -151,6 +151,7 @@ async function handleOAuthCallback(url: URL, res: ServerResponse, ctx: BotContex
       "Account linked",
       `Your Discord account is now linked to @${result.githubLogin}.${rolesNote} ` +
         "You can close this tab and return to Discord.",
+      followLinks(ctx.config),
     );
   } catch (cause) {
     const message =
@@ -198,8 +199,35 @@ function send(res: ServerResponse, status: number, contentType: string, body: st
   res.end(body);
 }
 
+/**
+ * The one moment a member is on a project web page and feeling good about it
+ * is right after linking; a quiet follow invitation belongs there and only
+ * there.
+ */
+function followLinks(config: BotContext["config"]): { label: string; href: string }[] {
+  const links = [
+    {
+      label: `Follow @${config.github.sponsorsAccount} on GitHub`,
+      href: `https://github.com/${config.github.sponsorsAccount}`,
+    },
+  ];
+  if (config.project.twitter) {
+    links.push({
+      label: `Follow @${config.project.twitter} on X`,
+      href: `https://x.com/${config.project.twitter}`,
+    });
+  }
+  return links;
+}
+
 /** Both title and message are escaped here, so callers pass plain text. */
-function sendPage(res: ServerResponse, status: number, title: string, message: string): void {
+function sendPage(
+  res: ServerResponse,
+  status: number,
+  title: string,
+  message: string,
+  links: { label: string; href: string }[] = [],
+): void {
   const html = `<!doctype html>
 <html lang="en">
   <head>
@@ -211,19 +239,30 @@ function sendPage(res: ServerResponse, status: number, title: string, message: s
              line-height: 1.6; color: #1c1c1e; background: #fff; }
       h1 { font-size: 1.4rem; margin-bottom: 0.5rem; }
       p { color: #48484a; }
+      ul { padding-left: 1.2rem; }
+      a { color: #0a66c2; }
       @media (prefers-color-scheme: dark) {
         body { color: #f2f2f7; background: #1c1c1e; }
         p { color: #aeaeb2; }
+        a { color: #6cb2ff; }
       }
     </style>
   </head>
   <body>
     <h1>${escapeHtml(title)}</h1>
     <p>${escapeHtml(message)}</p>
-  </body>
+${renderLinks(links)}  </body>
 </html>`;
 
   send(res, status, "text/html; charset=utf-8", html);
+}
+
+function renderLinks(links: { label: string; href: string }[]): string {
+  if (links.length === 0) return "";
+  const items = links
+    .map((link) => `      <li><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></li>`)
+    .join("\n");
+  return `    <p>While you're here:</p>\n    <ul>\n${items}\n    </ul>\n`;
 }
 
 export function escapeHtml(value: string): string {

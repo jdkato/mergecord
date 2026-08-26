@@ -9,6 +9,10 @@ project:
   name: Vale
   url: https://vale.sh
 
+  # X handle, without the @ — used only to invite follows on the dashboard
+  # and the account-linked page.
+  twitter: jdkato
+
 github:
   organization: vale-cli
 

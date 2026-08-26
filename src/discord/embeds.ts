@@ -1,4 +1,5 @@
 import {
+  ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
   ContainerBuilder,
@@ -552,6 +553,17 @@ export function projectStatusView(config: ForgecordConfig, options: ProjectStatu
     container.addSeparatorComponents(new SeparatorBuilder());
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(ecosystem.join("\n")));
   }
+
+  // Following costs nothing and sustains a project; one quiet row of buttons
+  // is the whole campaign.
+  const follows = [linkButton("Follow on GitHub", `https://github.com/${config.github.sponsorsAccount}`)];
+  if (config.project.twitter) {
+    follows.push(linkButton("Follow on X", `https://x.com/${config.project.twitter}`));
+  }
+  container.addSeparatorComponents(new SeparatorBuilder());
+  container.addActionRowComponents(
+    new ActionRowBuilder<ButtonBuilder>().addComponents(...follows),
+  );
 
   return container;
 }
