@@ -229,6 +229,27 @@ export class GitHubClient {
     }
   }
 
+  /**
+   * Opens an issue. Unlike every other call here this writes to GitHub, so it
+   * needs a token with issue write access.
+   */
+  async createIssue(issue: {
+    repository: string;
+    title: string;
+    body: string;
+    labels: string[];
+  }): Promise<{ number: number; htmlUrl: string }> {
+    const { data } = await this.rest.issues.create({
+      owner: this.org,
+      repo: issue.repository,
+      title: issue.title,
+      body: issue.body,
+      ...(issue.labels.length > 0 ? { labels: issue.labels } : {}),
+    });
+
+    return { number: data.number, htmlUrl: data.html_url };
+  }
+
   /** Raw GraphQL access, used by the Sponsors integration. */
   async graphqlQuery<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
     return this.gql<T>(query, variables);

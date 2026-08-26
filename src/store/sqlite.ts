@@ -4,6 +4,7 @@ import type { SponsorProvider } from "../config/schema.js";
 import { migrate } from "./migrations.js";
 import type {
   ContributionRecord,
+  EscalationRecord,
   IdentityLink,
   ManualGrant,
   OAuthState,
@@ -47,6 +48,15 @@ interface ManualGrantRow {
   granted_by: string;
   reason: string | null;
   granted_at: number;
+}
+
+interface EscalationRow {
+  discord_message_id: string;
+  repository: string;
+  issue_number: number;
+  issue_url: string;
+  escalated_by: string;
+  escalated_at: number;
 }
 
 interface OAuthStateRow {
@@ -398,6 +408,36 @@ export class SqliteStore implements Store {
       .prepare("SELECT EXISTS (SELECT 1 FROM announced_releases) AS present")
       .get() as { present: number };
     return row.present === 1;
+  }
+
+  /* Escalation ----------------------------------------------------------- */
+
+  async recordEscalation(record: Omit<EscalationRecord, "escalatedAt">): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO escalated_messages
+           (discord_message_id, repository, issue_number, issue_url, escalated_by, escalated_at)
+         VALUES (@discordMessageId, @repository, @issueNumber, @issueUrl, @escalatedBy, @escalatedAt)
+         ON CONFLICT (discord_message_id) DO NOTHING`,
+      )
+      .run({ ...record, escalatedAt: toEpoch(new Date()) });
+  }
+
+  async getEscalation(discordMessageId: string): Promise<EscalationRecord | null> {
+    const row = this.db
+      .prepare("SELECT * FROM escalated_messages WHERE discord_message_id = ?")
+      .get(discordMessageId) as EscalationRow | undefined;
+
+    return row
+      ? {
+          discordMessageId: row.discord_message_id,
+          repository: row.repository,
+          issueNumber: row.issue_number,
+          issueUrl: row.issue_url,
+          escalatedBy: row.escalated_by,
+          escalatedAt: fromEpoch(row.escalated_at),
+        }
+      : null;
   }
 
   /* Durable state -------------------------------------------------------- */

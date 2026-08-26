@@ -8,6 +8,7 @@ import { contributorEmbed } from "../embeds.js";
 import type { Command } from "./types.js";
 
 export const contributorCommand: Command = {
+  kind: "chat",
   name: "contributor",
 
   toJSON() {
@@ -80,6 +81,7 @@ export const contributorCommand: Command = {
 };
 
 export const helpCommand: Command = {
+  kind: "chat",
   name: "help",
 
   toJSON() {

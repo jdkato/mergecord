@@ -44,6 +44,15 @@ export interface ManualGrant {
   grantedAt: Date;
 }
 
+export interface EscalationRecord {
+  discordMessageId: string;
+  repository: string;
+  issueNumber: number;
+  issueUrl: string;
+  escalatedBy: string;
+  escalatedAt: Date;
+}
+
 export interface OAuthState {
   state: string;
   discordUserId: string;
@@ -109,6 +118,10 @@ export interface Store {
    * replaying a project's entire release history into Discord.
    */
   hasAnnouncedReleases(): Promise<boolean>;
+
+  /* Escalation ----------------------------------------------------------- */
+  recordEscalation(record: Omit<EscalationRecord, "escalatedAt">): Promise<void>;
+  getEscalation(discordMessageId: string): Promise<EscalationRecord | null>;
 
   /* Durable state -------------------------------------------------------- */
   getState(key: string): Promise<string | null>;

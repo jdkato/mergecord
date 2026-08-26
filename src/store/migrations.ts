@@ -101,6 +101,19 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (provider, provider_account_id)
   );
   `,
+
+  // 4 — Discord messages promoted to GitHub issues, so one message cannot
+  // quietly become two issues.
+  `
+  CREATE TABLE escalated_messages (
+    discord_message_id TEXT PRIMARY KEY,
+    repository         TEXT NOT NULL,
+    issue_number       INTEGER NOT NULL,
+    issue_url          TEXT NOT NULL,
+    escalated_by       TEXT NOT NULL,
+    escalated_at       INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function migrate(db: Database): number {

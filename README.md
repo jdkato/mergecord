@@ -27,6 +27,8 @@ Discord a useful interface to the project itself.
   so status is always current without generating notifications.
 - **Curates a project feed** of things worth interrupting people for, and
   nothing else.
+- **Promotes Discord discussions into GitHub issues**, so a good idea raised in
+  chat does not scroll away.
 - **Reconciles everything periodically**, so a missed webhook repairs itself.
 
 Multi-repository projects are the default assumption. A contributor who opens
@@ -47,6 +49,9 @@ has one unified profile.
 | `/help` | anyone | Command overview |
 | `/recognize` | Manage Roles | Grant a role for work GitHub cannot measure |
 | `/unrecognize` | Manage Roles | Withdraw a manual grant |
+
+Plus one right-click action: **Apps → Create GitHub Issue** on any message.
+See [Escalating a discussion](#escalating-a-discussion).
 
 ## Setup
 
@@ -204,6 +209,41 @@ other direction would expose someone who asked not to be named.
 independently. If you want highest-tier-only, that is a change to
 `decideRoles`, not a config option.
 
+## Escalating a discussion
+
+Right-click any message → **Apps → Create GitHub Issue**. A modal opens
+prefilled from the message; the maintainer adjusts the repository, title, and
+any extra context, and the issue link is posted back into the channel.
+
+```yaml
+escalation:
+  default_repository: vale
+  allowed_roles:
+    - Maintainer
+  labels:
+    - from-discord
+  link_back: true
+```
+
+Three things about this are deliberate:
+
+**It needs a token with write access.** Everything else in Forgecord works with
+a read-only `GITHUB_TOKEN`. Escalation is the one thing that writes, so it needs
+issue write scope. A read-only token fails with a message saying exactly that
+rather than a bare 403 — it is the most likely misconfiguration here.
+
+**The original author is quoted, not impersonated.** Their message goes into the
+issue as a blockquote, credited to them, with the escalating maintainer credited
+separately. Set `link_back: false` if the server's channels are not public.
+
+**One message becomes one issue.** The message ID is recorded, so a second
+attempt returns the existing issue link instead of opening a duplicate. The
+check runs again on submit, since two maintainers can have the modal open at
+once.
+
+Access is gated by `allowed_roles` if set, and otherwise by the Manage Messages
+permission.
+
 ## Privacy
 
 - Sponsorship amounts are never displayed. They are stored only because tier
@@ -282,6 +322,8 @@ persistent project dashboard, issue discovery, release discussion threads,
 manual recognition for non-code contributions, the curated project feed, and
 richer contributor profiles.
 
-**Not yet built** — showcase promotion, Discord-to-GitHub issue escalation,
-GitHub Discussions integration, office hours automation, contributor
-onboarding, and additional funding or source-control providers.
+**Phase 3 (in progress)** — Discord-to-GitHub issue escalation.
+
+**Not yet built** — showcase promotion, GitHub Discussions integration, office
+hours automation, contributor onboarding, and additional funding or
+source-control providers.

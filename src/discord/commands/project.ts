@@ -7,6 +7,7 @@ import { loadSupporters } from "../../sponsors/service.js";
 import type { Command } from "./types.js";
 
 export const projectCommand: Command = {
+  kind: "chat",
   name: "project",
 
   toJSON() {
@@ -26,6 +27,7 @@ export const projectCommand: Command = {
 };
 
 export const releasesCommand: Command = {
+  kind: "chat",
   name: "releases",
 
   toJSON() {
@@ -68,6 +70,7 @@ export const releasesCommand: Command = {
 };
 
 export const issuesCommand: Command = {
+  kind: "chat",
   name: "issues",
 
   toJSON() {
@@ -105,6 +108,7 @@ export const issuesCommand: Command = {
 };
 
 export const sponsorsCommand: Command = {
+  kind: "chat",
   name: "sponsors",
 
   toJSON() {
