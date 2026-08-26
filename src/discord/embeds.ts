@@ -145,12 +145,22 @@ export function releaseView(config: ForgecordConfig, release: ReleaseSummary): C
   return container;
 }
 
+
+/**
+ * How a contributor is written in a feed card: their Discord mention when
+ * they have linked, otherwise a link to the GitHub profile the event came
+ * from — never dead text for a real person.
+ */
+function contributorReference(contributor: { login: string; mention: string | null }): string {
+  return contributor.mention ?? `[@${contributor.login}](https://github.com/${contributor.login})`;
+}
+
 export function firstContributionView(
   config: ForgecordConfig,
   contributor: { login: string; mention: string | null },
   pr: { repository: string; number: number; title: string; htmlUrl: string },
 ): ContainerBuilder {
-  const who = contributor.mention ?? `\`@${contributor.login}\``;
+  const who = contributorReference(contributor);
 
   return announcementView(
     COLORS.contributor,
@@ -166,7 +176,7 @@ export function milestoneView(
   contributor: { login: string; mention: string | null },
   milestone: number,
 ): ContainerBuilder {
-  const who = contributor.mention ?? `\`@${contributor.login}\``;
+  const who = contributorReference(contributor);
 
   return announcementView(
     COLORS.contributor,
@@ -199,7 +209,7 @@ export function significantPullRequestView(
   contributor: { login: string; mention: string | null },
   pr: { repository: string; number: number; title: string; htmlUrl: string; labels: string[] },
 ): ContainerBuilder {
-  const who = contributor.mention ?? `\`@${contributor.login}\``;
+  const who = contributorReference(contributor);
   const footer = [
     pr.labels.length > 0 ? truncate(pr.labels.join(", "), 200) : null,
     config.project.name,
