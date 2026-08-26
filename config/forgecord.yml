@@ -34,10 +34,10 @@ discord:
   # Channels may be given as names or IDs. Omit any you do not want used.
   channels:
     releases: releases
-    project_feed: project-feed
+    project_feed: feed
 
     # A single message here is edited in place to act as a live dashboard.
-    status: project-status
+    status: status
 
 # Roles are a map of your own keys to how each is earned. Discord role names
 # are matched case-insensitively; /setup create:true makes any that are
