@@ -1,0 +1,242 @@
+import { z } from "zod";
+
+import { parseDuration } from "../util/duration.js";
+
+/**
+ * Configuration is version-controlled YAML. Secrets never live here; they are
+ * read from the environment (see `src/config/env.ts`) so that a project can
+ * commit its Forgecord config to a public repository.
+ */
+
+const durationString = z.string().refine(
+  (value) => {
+    try {
+      parseDuration(value);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  { message: 'Expected a duration like "30s", "15m", "1h", or "1d"' },
+);
+
+/** A GitHub repository name, without the owner prefix. */
+const repoName = z
+  .string()
+  .min(1)
+  .regex(/^[A-Za-z0-9._-]+$/, "Expected a bare repository name, without the owner prefix");
+
+const sponsorProviderFlags = z.object({
+  github_sponsors: z.boolean().default(false),
+  open_collective: z.boolean().default(false),
+});
+
+const roleDefinition = z.object({
+  /** The Discord role name. Matched case-insensitively against the guild's roles. */
+  name: z.string().min(1),
+  /** Once granted, never revoked by reconciliation. Defaults to true for contribution roles. */
+  permanent: z.boolean().optional(),
+  /** Only ever granted by a maintainer; reconciliation leaves it alone entirely. */
+  manual: z.boolean().default(false),
+  github: z
+    .object({
+      merged_pr: z.boolean().default(false),
+      minimum_merged_prs: z.number().int().positive().default(1),
+    })
+    .optional(),
+  github_sponsors: z.boolean().default(false),
+  open_collective: z.boolean().default(false),
+  /**
+   * Minimum recurring monthly support, in whole currency units, for a sponsor
+   * tier. Compared against the highest single active sponsorship a person
+   * holds across providers.
+   */
+  minimum_monthly: z.number().nonnegative().optional(),
+});
+
+export const configSchema = z.object({
+  project: z.object({
+    name: z.string().min(1),
+    url: z.string().url().optional(),
+  }),
+
+  github: z.object({
+    organization: z.string().min(1),
+    repositories: z.array(repoName).min(1),
+  }),
+
+  opencollective: z
+    .object({
+      slug: z.string().min(1),
+    })
+    .optional(),
+
+  discord: z.object({
+    guild_id: z.string().regex(/^\d+$/, "Expected a numeric Discord guild ID"),
+    channels: z
+      .object({
+        releases: z.string().optional(),
+        project_feed: z.string().optional(),
+        status: z.string().optional(),
+      })
+      .default({}),
+  }),
+
+  roles: z.record(z.string().min(1), roleDefinition).default({}),
+
+  schedule: z
+    .object({
+      reconcile: durationString.default("1h"),
+      releases: durationString.default("15m"),
+    })
+    .prefault({}),
+
+  privacy: z
+    .object({
+      /**
+       * Sponsorship amounts are private by default. Enabling this only affects
+       * what the bot is willing to render; amounts are always stored so that
+       * tier thresholds can be evaluated.
+       */
+      public_sponsor_amounts: z.boolean().default(false),
+    })
+    .prefault({}),
+});
+
+export type RawConfig = z.infer<typeof configSchema>;
+
+/* -------------------------------------------------------------------------- */
+/* Normalized shapes                                                          */
+/* -------------------------------------------------------------------------- */
+
+export type SponsorProvider = "github_sponsors" | "open_collective";
+
+/** How a role is earned, resolved from the declarative YAML flags. */
+export type RoleCriterion =
+  | { kind: "manual" }
+  | { kind: "contribution"; minimumMergedPrs: number }
+  | { kind: "sponsor"; providers: SponsorProvider[]; minimumMonthlyCents: number };
+
+export interface RoleConfig {
+  /** The key used in the YAML map, e.g. `gold_sponsor`. */
+  key: string;
+  /** The Discord role name to look for in the guild. */
+  name: string;
+  /** Reconciliation never removes a permanent role once it has been granted. */
+  permanent: boolean;
+  criterion: RoleCriterion;
+}
+
+export interface ForgecordConfig {
+  project: { name: string; url?: string };
+  github: { organization: string; repositories: string[] };
+  openCollective?: { slug: string };
+  discord: {
+    guildId: string;
+    channels: { releases?: string; projectFeed?: string; status?: string };
+  };
+  roles: RoleConfig[];
+  schedule: { reconcileMs: number; releasesMs: number };
+  privacy: { publicSponsorAmounts: boolean };
+}
+
+export class ConfigError extends Error {}
+
+function resolveCriterion(key: string, role: z.infer<typeof roleDefinition>): RoleCriterion {
+  if (role.manual) return { kind: "manual" };
+
+  const providers: SponsorProvider[] = [];
+  if (role.github_sponsors) providers.push("github_sponsors");
+  if (role.open_collective) providers.push("open_collective");
+
+  const wantsContribution = role.github?.merged_pr ?? false;
+
+  if (providers.length > 0 && wantsContribution) {
+    throw new ConfigError(
+      `Role ${JSON.stringify(key)} mixes sponsorship and contribution criteria; ` +
+        "split it into two roles so that a person can hold both independently",
+    );
+  }
+
+  if (providers.length > 0) {
+    return {
+      kind: "sponsor",
+      providers,
+      // Config expresses whole currency units; cents avoid float comparisons.
+      minimumMonthlyCents: Math.round((role.minimum_monthly ?? 0) * 100),
+    };
+  }
+
+  if (wantsContribution) {
+    return { kind: "contribution", minimumMergedPrs: role.github?.minimum_merged_prs ?? 1 };
+  }
+
+  throw new ConfigError(
+    `Role ${JSON.stringify(key)} has no criteria; set "manual: true" for a ` +
+      'maintainer-assigned role, or give it a "github" or sponsorship criterion',
+  );
+}
+
+/** Turns validated YAML into the shape the rest of the bot consumes. */
+export function normalize(raw: RawConfig): ForgecordConfig {
+  const roles: RoleConfig[] = Object.entries(raw.roles).map(([key, role]) => {
+    const criterion = resolveCriterion(key, role);
+    return {
+      key,
+      name: role.name,
+      // Contribution roles default to permanent, matching "contributor status
+      // should generally be permanent". Sponsor roles default to revocable.
+      permanent: role.permanent ?? criterion.kind === "contribution",
+      criterion,
+    };
+  });
+
+  const duplicate = findDuplicateRoleName(roles);
+  if (duplicate) {
+    throw new ConfigError(
+      `Two roles both map to the Discord role ${JSON.stringify(duplicate)}; role names must be unique`,
+    );
+  }
+
+  const needsOpenCollective = roles.some(
+    (role) => role.criterion.kind === "sponsor" && role.criterion.providers.includes("open_collective"),
+  );
+  if (needsOpenCollective && !raw.opencollective) {
+    throw new ConfigError(
+      'A role requires Open Collective sponsorship but no "opencollective.slug" is configured',
+    );
+  }
+
+  const config: ForgecordConfig = {
+    project: raw.project.url ? { name: raw.project.name, url: raw.project.url } : { name: raw.project.name },
+    github: raw.github,
+    discord: {
+      guildId: raw.discord.guild_id,
+      channels: {
+        ...(raw.discord.channels.releases ? { releases: raw.discord.channels.releases } : {}),
+        ...(raw.discord.channels.project_feed ? { projectFeed: raw.discord.channels.project_feed } : {}),
+        ...(raw.discord.channels.status ? { status: raw.discord.channels.status } : {}),
+      },
+    },
+    roles,
+    schedule: {
+      reconcileMs: parseDuration(raw.schedule.reconcile),
+      releasesMs: parseDuration(raw.schedule.releases),
+    },
+    privacy: { publicSponsorAmounts: raw.privacy.public_sponsor_amounts },
+  };
+
+  if (raw.opencollective) config.openCollective = raw.opencollective;
+
+  return config;
+}
+
+function findDuplicateRoleName(roles: RoleConfig[]): string | null {
+  const seen = new Set<string>();
+  for (const role of roles) {
+    const key = role.name.toLowerCase();
+    if (seen.has(key)) return role.name;
+    seen.add(key);
+  }
+  return null;
+}

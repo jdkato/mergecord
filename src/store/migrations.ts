@@ -1,0 +1,95 @@
+import type { Database } from "better-sqlite3";
+
+/**
+ * Forward-only migrations, applied in order and tracked by `user_version`.
+ * Each entry is applied inside a transaction.
+ */
+export const MIGRATIONS: string[] = [
+  // 1 — initial schema
+  `
+  CREATE TABLE identity_links (
+    discord_user_id TEXT PRIMARY KEY,
+    github_user_id  INTEGER NOT NULL UNIQUE,
+    github_login    TEXT NOT NULL,
+    linked_at       INTEGER NOT NULL
+  );
+  CREATE INDEX idx_identity_links_login ON identity_links (github_login COLLATE NOCASE);
+
+  CREATE TABLE sponsorships (
+    provider             TEXT NOT NULL,
+    provider_account_id  TEXT NOT NULL,
+    github_login         TEXT,
+    monthly_amount_cents INTEGER NOT NULL DEFAULT 0,
+    active               INTEGER NOT NULL DEFAULT 1,
+    updated_at           INTEGER NOT NULL,
+    PRIMARY KEY (provider, provider_account_id)
+  );
+  CREATE INDEX idx_sponsorships_login ON sponsorships (github_login COLLATE NOCASE);
+  CREATE INDEX idx_sponsorships_active ON sponsorships (active);
+
+  CREATE TABLE contributions (
+    github_user_id        INTEGER NOT NULL,
+    repository            TEXT NOT NULL,
+    github_login          TEXT NOT NULL,
+    merged_pr_count       INTEGER NOT NULL DEFAULT 0,
+    first_contribution_at INTEGER,
+    PRIMARY KEY (github_user_id, repository)
+  );
+
+  CREATE TABLE granted_roles (
+    discord_user_id TEXT NOT NULL,
+    role_key        TEXT NOT NULL,
+    granted_at      INTEGER NOT NULL,
+    PRIMARY KEY (discord_user_id, role_key)
+  );
+
+  CREATE TABLE manual_grants (
+    discord_user_id TEXT NOT NULL,
+    role_key        TEXT NOT NULL,
+    granted_by      TEXT NOT NULL,
+    reason          TEXT,
+    granted_at      INTEGER NOT NULL,
+    PRIMARY KEY (discord_user_id, role_key)
+  );
+
+  CREATE TABLE announced_milestones (
+    github_user_id INTEGER NOT NULL,
+    milestone      INTEGER NOT NULL,
+    announced_at   INTEGER NOT NULL,
+    PRIMARY KEY (github_user_id, milestone)
+  );
+
+  CREATE TABLE announced_releases (
+    repository   TEXT NOT NULL,
+    release_id   INTEGER NOT NULL,
+    announced_at INTEGER NOT NULL,
+    PRIMARY KEY (repository, release_id)
+  );
+
+  CREATE TABLE oauth_states (
+    state           TEXT PRIMARY KEY,
+    discord_user_id TEXT NOT NULL,
+    created_at      INTEGER NOT NULL,
+    expires_at      INTEGER NOT NULL
+  );
+  `,
+];
+
+export function migrate(db: Database): number {
+  const current = db.pragma("user_version", { simple: true }) as number;
+  let applied = 0;
+
+  for (let version = current; version < MIGRATIONS.length; version += 1) {
+    const sql = MIGRATIONS[version]!;
+    const run = db.transaction(() => {
+      db.exec(sql);
+      // Interpolated because PRAGMA does not accept bound parameters; the value
+      // is a loop index, never user input.
+      db.pragma(`user_version = ${version + 1}`);
+    });
+    run();
+    applied += 1;
+  }
+
+  return applied;
+}
