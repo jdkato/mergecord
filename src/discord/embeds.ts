@@ -37,6 +37,31 @@ export function truncate(text: string, limit: number): string {
 }
 
 
+
+/**
+ * GitHub renders issue references and bare commit hashes as links on its own
+ * site; Discord shows a release body as the raw text. This adds the links —
+ * outside code, and only where the reference is unambiguous: #123 anywhere,
+ * hashes only at the start of a changelog line.
+ */
+export function linkifyReleaseNotes(body: string, owner: string, repository: string): string {
+  const repoUrl = `https://github.com/${owner}/${repository}`;
+
+  // Odd segments are code (fenced or inline) and pass through untouched.
+  return body
+    .split(/(```[\s\S]*?```|`[^`\n]*`)/)
+    .map((segment, index) => {
+      if (index % 2 === 1) return segment;
+      return segment
+        .replace(/(^|[\s(])#(\d+)\b/g, (_match, pre: string, num: string) => `${pre}[#${num}](${repoUrl}/issues/${num})`)
+        .replace(/^([ \t]*[-*]?[ \t]*)([0-9a-f]{7,40})\b/gm, (match, pre: string, sha: string) =>
+          // Hex-looking words exist; a real hash has at least one digit.
+          /\d/.test(sha) ? `${pre}[\`${sha.slice(0, 7)}\`](${repoUrl}/commit/${sha})` : match,
+        );
+    })
+    .join("");
+}
+
 /**
  * "repo tag — name", except when the name is just the tag again: releases
  * titled after their own version would otherwise read "v3.19.0 — v3.19.0".
@@ -58,7 +83,8 @@ export function releaseEmbed(config: ForgecordConfig, release: ReleaseSummary): 
     .setFooter({ text: release.prerelease ? `${config.project.name} · prerelease` : config.project.name });
 
   if (release.body?.trim()) {
-    embed.setDescription(truncate(release.body.trim(), DESCRIPTION_LIMIT));
+    const body = linkifyReleaseNotes(release.body.trim(), config.github.organization, release.repository);
+    embed.setDescription(truncate(body, DESCRIPTION_LIMIT));
   }
   if (release.publishedAt) embed.setTimestamp(release.publishedAt);
   if (release.author) {
@@ -100,8 +126,9 @@ export function releaseView(config: ForgecordConfig, release: ReleaseSummary): C
     new TextDisplayBuilder().setContent(`## [${truncate(title, 200)}](${release.htmlUrl})`),
   );
   if (release.body?.trim()) {
+    const body = linkifyReleaseNotes(release.body.trim(), config.github.organization, release.repository);
     // V2 shares a 4000-character budget across the whole message.
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(truncate(release.body.trim(), 3200)));
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(truncate(body, 3200)));
   }
 
   const footer = [
@@ -358,13 +385,13 @@ export function newPackageView(
 
   const lines = [title];
   if (entry.description) lines.push(truncate(entry.description, 1000));
-  const details = [
+  const footer = [
     entry.repository ? `Maintained by [${entry.repository}](https://github.com/${entry.repository})` : null,
     entry.tags.length > 0 ? entry.tags.join(", ") : null,
+    config.project.name,
   ].filter((part): part is string => Boolean(part));
-  if (details.length > 0) lines.push(details.join(" · "));
 
-  return announcementView(COLORS.contributor, lines.join("\n"), config.project.name);
+  return announcementView(COLORS.contributor, lines.join("\n"), footer.join(" · "));
 }
 
 export function newStyleRepoView(
@@ -374,9 +401,13 @@ export function newStyleRepoView(
 ): ContainerBuilder {
   const lines = [`## 🧩 New style repository: [${truncate(repo.fullName, 200)}](${repo.url})`];
   if (repo.description) lines.push(truncate(repo.description, 1000));
-  if (repo.stars > 0) lines.push(`⭐ ${repo.stars}`);
 
-  return announcementView(COLORS.info, lines.join("\n"), `${config.project.name} — tagged ${topic}`);
+  const footer = [
+    repo.stars > 0 ? `⭐ ${repo.stars}` : null,
+    `${config.project.name} — tagged ${topic}`,
+  ].filter((part): part is string => Boolean(part));
+
+  return announcementView(COLORS.info, lines.join("\n"), footer.join(" · "));
 }
 
 export function packagesEmbed(
