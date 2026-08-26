@@ -144,6 +144,37 @@ describe("contributions", () => {
   });
 });
 
+describe("scheduled events", () => {
+  const start = new Date("2026-09-01T10:00:00Z");
+
+  it("round-trips a published event", async () => {
+    await store.recordScheduledEvent("key", "discord-1", start);
+
+    const stored = await store.getScheduledEvent("key");
+    assert.equal(stored?.discordEventId, "discord-1");
+    assert.equal(stored?.startsAt.toISOString(), start.toISOString());
+  });
+
+  it("updates the start time when an event is rescheduled", async () => {
+    const moved = new Date("2026-09-02T10:00:00Z");
+    await store.recordScheduledEvent("key", "discord-1", start);
+    await store.recordScheduledEvent("key", "discord-1", moved);
+
+    assert.equal((await store.getScheduledEvent("key"))?.startsAt.toISOString(), moved.toISOString());
+  });
+
+  it("forgets an event so a replacement can be created", async () => {
+    await store.recordScheduledEvent("key", "discord-1", start);
+    await store.forgetScheduledEvent("key");
+
+    assert.equal(await store.getScheduledEvent("key"), null);
+  });
+
+  it("returns null for an event never published", async () => {
+    assert.equal(await store.getScheduledEvent("unknown"), null);
+  });
+});
+
 describe("known packages", () => {
   const pkg = (name: string, owner: string | null = "alice") => ({
     name,

@@ -447,6 +447,32 @@ export class SqliteStore implements Store {
     return row.count;
   }
 
+  /* Events ---------------------------------------------------------------- */
+
+  async recordScheduledEvent(key: string, discordEventId: string, startsAt: Date): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO scheduled_events (event_key, discord_event_id, starts_at, created_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT (event_key) DO UPDATE SET
+           discord_event_id = excluded.discord_event_id,
+           starts_at        = excluded.starts_at`,
+      )
+      .run(key, discordEventId, toEpoch(startsAt), toEpoch(new Date()));
+  }
+
+  async getScheduledEvent(key: string): Promise<{ discordEventId: string; startsAt: Date } | null> {
+    const row = this.db
+      .prepare("SELECT discord_event_id, starts_at FROM scheduled_events WHERE event_key = ?")
+      .get(key) as { discord_event_id: string; starts_at: number } | undefined;
+
+    return row ? { discordEventId: row.discord_event_id, startsAt: fromEpoch(row.starts_at) } : null;
+  }
+
+  async forgetScheduledEvent(key: string): Promise<void> {
+    this.db.prepare("DELETE FROM scheduled_events WHERE event_key = ?").run(key);
+  }
+
   /* Escalation ----------------------------------------------------------- */
 
   async recordEscalation(record: Omit<EscalationRecord, "escalatedAt">): Promise<void> {

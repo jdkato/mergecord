@@ -85,6 +85,17 @@ roles:
     name: Community Helper
     manual: true
 
+# Optional. Publishes the project's events as native Discord scheduled events,
+# so community sessions get RSVPs and reminders rather than a message that
+# scrolls away. Needs the Manage Events permission.
+events:
+  # Repository holding the event list, within github.organization.
+  repository: vale.sh
+  path: src/lib/data/events.json
+
+  # Discord requires an end time. Entries giving only a start get this.
+  default_duration_minutes: 60
+
 # Optional. Enables /packages, awards the Package Author role automatically,
 # and announces newly listed packages in the feed.
 packages:
@@ -162,6 +173,9 @@ schedule:
 
   # How often to check for releases that arrived without a webhook.
   releases: 15m
+
+  # How often to re-read the project's event list.
+  events: 1h
 
   # How often to rewrite the dashboard message. The "last updated" line is a
   # Discord relative timestamp, so it keeps counting up between rewrites.

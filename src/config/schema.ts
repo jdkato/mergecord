@@ -82,6 +82,16 @@ export const configSchema = z.object({
 
   roles: z.record(z.string().min(1), roleDefinition).default({}),
 
+  events: z
+    .object({
+      /** Repository holding the event list, within `github.organization`. */
+      repository: repoName,
+      path: z.string().min(1).default("events.json"),
+      /** Used when an entry gives a start time but no end; Discord requires one. */
+      default_duration_minutes: z.number().int().positive().default(60),
+    })
+    .optional(),
+
   packages: z
     .object({
       /** Repository holding the registry file, within `github.organization`. */
@@ -160,6 +170,7 @@ export const configSchema = z.object({
       reconcile: durationString.default("1h"),
       releases: durationString.default("15m"),
       dashboard: durationString.default("15m"),
+      events: durationString.default("1h"),
     })
     .prefault({}),
 
@@ -209,6 +220,7 @@ export interface ForgecordConfig {
     channels: { releases?: string; projectFeed?: string; status?: string };
   };
   roles: RoleConfig[];
+  events?: { repository: string; path: string; defaultDurationMinutes: number };
   packages?: { repository: string; path: string; excludeOwners: string[] };
   gitbook?: { spaceId: string; siteUrl: string | null };
   escalation: {
@@ -220,7 +232,7 @@ export interface ForgecordConfig {
   };
   feed: { significantPrLabels: string[]; announceNewSponsors: boolean };
   dashboard: { helpWantedLabel: string };
-  schedule: { reconcileMs: number; releasesMs: number; dashboardMs: number };
+  schedule: { reconcileMs: number; releasesMs: number; dashboardMs: number; eventsMs: number };
   privacy: { publicSponsorAmounts: boolean };
 }
 
@@ -345,6 +357,7 @@ export function normalize(raw: RawConfig): ForgecordConfig {
     },
     dashboard: { helpWantedLabel: raw.dashboard.help_wanted_label },
     schedule: {
+      eventsMs: parseDuration(raw.schedule.events),
       reconcileMs: parseDuration(raw.schedule.reconcile),
       releasesMs: parseDuration(raw.schedule.releases),
       dashboardMs: parseDuration(raw.schedule.dashboard),
@@ -353,6 +366,14 @@ export function normalize(raw: RawConfig): ForgecordConfig {
   };
 
   if (raw.opencollective) config.openCollective = raw.opencollective;
+
+  if (raw.events) {
+    config.events = {
+      repository: raw.events.repository,
+      path: raw.events.path,
+      defaultDurationMinutes: raw.events.default_duration_minutes,
+    };
+  }
 
   if (raw.packages) {
     config.packages = {

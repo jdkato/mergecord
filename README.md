@@ -33,6 +33,8 @@ Discord a useful interface to the project itself.
   already answer get a link instead of a retype.
 - **Recognizes package authors** from the project's own registry, and announces
   newly listed packages.
+- **Publishes project events as native Discord scheduled events**, so office
+  hours get RSVPs and reminders.
 - **Reconciles everything periodically**, so a missed webhook repairs itself.
 
 Multi-repository projects are the default assumption. A contributor who opens
@@ -78,7 +80,7 @@ scopes and permissions:
 
 - Scopes: `bot`, `applications.commands`
 - Permissions: Manage Roles, Send Messages, Embed Links, Create Public Threads,
-  Manage Threads
+  Manage Threads, and Manage Events if you enable event syncing
 
 No privileged intents are needed — Forgecord never reads message content.
 
@@ -214,6 +216,38 @@ other direction would expose someone who asked not to be named.
 `Gold Sponsor`, because both criteria are satisfied and roles are evaluated
 independently. If you want highest-tier-only, that is a change to
 `decideRoles`, not a config option.
+
+## Events
+
+Point Forgecord at a project's event list and each upcoming entry becomes a
+native Discord scheduled event — with an RSVP list, a reminder, and a slot in
+the server's Events tab.
+
+```yaml
+events:
+  repository: vale.sh
+  path: src/lib/data/events.json
+  default_duration_minutes: 60
+```
+
+Requires the **Manage Events** permission, which is not in the default invite;
+without it the sync logs a warning and does nothing rather than failing.
+
+Event lists are written for humans, so the reading is deliberately strict:
+
+- **Only UTC times are honoured.** Resolving a named zone like `PST` correctly
+  needs rules this does not have, and an event announced an hour off is worse
+  than one that is skipped. Non-UTC entries are skipped with a warning naming
+  the reason.
+- **An unreadable entry is reported, not guessed at.** Everything else in the
+  file still syncs.
+- **Discord requires an end time**, so an entry giving only a start gets
+  `default_duration_minutes`. An end at or before the start is read as running
+  past midnight.
+- Past events are skipped; Discord refuses a start time in the past anyway.
+
+If the project moves an event, the change is carried across to Discord. If
+someone deletes the Discord event, the next sync recreates it.
 
 ## Package registry
 
@@ -364,6 +398,7 @@ src/
 ├── contributors/    Contribution tracking and profiles
 ├── dashboard/       Persistent project status message
 ├── discord/         Client, role decisions, embeds, commands
+├── events/          Project events as Discord scheduled events
 ├── gitbook/         Documentation search
 ├── github/          REST and GraphQL clients, webhooks, event handling
 ├── http/            OAuth callback and webhook endpoint
@@ -389,8 +424,9 @@ manual recognition for non-code contributions, the curated project feed, and
 richer contributor profiles.
 
 **Phase 3 (in progress)** — Discord-to-GitHub issue escalation, GitBook
-documentation search, package registry and author recognition.
+documentation search, package registry and author recognition, project events
+as Discord scheduled events.
 
-**Not yet built** — showcase promotion, GitHub Discussions integration, office
-hours automation, contributor onboarding, and additional funding providers
-(Polar.sh is the obvious next one) or source-control platforms.
+**Not yet built** — showcase promotion, GitHub Discussions integration,
+contributor onboarding, and additional funding providers (Polar.sh is the
+obvious next one) or source-control platforms.
