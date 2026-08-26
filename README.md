@@ -29,6 +29,10 @@ Discord a useful interface to the project itself.
   nothing else.
 - **Promotes Discord discussions into GitHub issues**, so a good idea raised in
   chat does not scroll away.
+- **Searches the project documentation** from Discord, so questions the docs
+  already answer get a link instead of a retype.
+- **Recognizes package authors** from the project's own registry, and announces
+  newly listed packages.
 - **Reconciles everything periodically**, so a missed webhook repairs itself.
 
 Multi-repository projects are the default assumption. A contributor who opens
@@ -46,6 +50,8 @@ has one unified profile.
 | `/releases [repository]` | anyone | Recent releases |
 | `/issues [label]` | anyone | Open issues, filterable by label |
 | `/sponsors` | anyone | Who is supporting the project |
+| `/docs [query]` | anyone | Search the documentation (needs GitBook configured) |
+| `/packages [tag]` | anyone | Browse the package registry (needs a registry configured) |
 | `/help` | anyone | Command overview |
 | `/recognize` | Manage Roles | Grant a role for work GitHub cannot measure |
 | `/unrecognize` | Manage Roles | Withdraw a manual grant |
@@ -209,6 +215,64 @@ other direction would expose someone who asked not to be named.
 independently. If you want highest-tier-only, that is a change to
 `decideRoles`, not a config option.
 
+## Package registry
+
+Many projects keep a machine-readable list of community packages, plugins, or
+styles. Point Forgecord at it and three things follow: `/packages`, automatic
+`Package Author` roles, and a feed post when something new is listed.
+
+```yaml
+packages:
+  repository: packages
+  path: library.json
+  exclude_owners:
+    - vale-cli
+
+roles:
+  package_author:
+    name: Package Author
+    packages: true
+```
+
+The registry is a JSON array of entries, each with at least a `name` and a
+`url` pointing at a GitHub release. **The owner of that release is who gets
+recognized** — the release URL is used in preference to the homepage, since a
+homepage can be a documentation site belonging to someone else entirely.
+
+`exclude_owners` defaults to the project's own organization. Recognizing
+maintainers for publishing the project's own packages is not the point, and
+without this most of a typical registry would be first-party.
+
+Two honest limitations. Registries often list packages owned by organizations
+rather than people, and an organization matches no individual, so coverage is
+partial — but it fails safe: nobody gets a role they did not earn. And one
+repository can publish several packages, so an owner's count is packages, not
+repositories.
+
+Like releases, the first sync on a fresh database seeds silently rather than
+announcing a project's entire existing registry.
+
+## Documentation search
+
+Point Forgecord at a GitBook space and `/docs` searches it from Discord,
+returning ranked pages with matching excerpts and a breadcrumb.
+
+```yaml
+gitbook:
+  space_id: "${GITBOOK_SPACE_ID}"
+  site_url: https://docs.vale.sh
+```
+
+Set `GITBOOK_TOKEN` to an API token with read access to the space. Omit the
+whole `gitbook` block and the command is not registered at all, rather than
+appearing only to say it is unavailable.
+
+**Set `site_url`.** The GitBook search API returns only `urls.app`, which
+points into the GitBook application — a reader without edit access hits a wall.
+`site_url` is what turns results into links a community member can actually
+open; the app URL is used only when nothing better exists. Forgecord warns at
+startup if the space is configured without it.
+
 ## Escalating a discussion
 
 Right-click any message → **Apps → Create GitHub Issue**. A modal opens
@@ -300,11 +364,13 @@ src/
 ├── contributors/    Contribution tracking and profiles
 ├── dashboard/       Persistent project status message
 ├── discord/         Client, role decisions, embeds, commands
+├── gitbook/         Documentation search
 ├── github/          REST and GraphQL clients, webhooks, event handling
 ├── http/            OAuth callback and webhook endpoint
 ├── identity/        GitHub OAuth account linking
 ├── jobs/            Reconciliation and scheduling
 ├── opencollective/  Open Collective member data
+├── packages/        Package registry and author recognition
 ├── releases/        Release announcements
 ├── sponsors/        Provider-neutral sponsorship
 ├── store/           Store interface and SQLite implementation
@@ -322,8 +388,9 @@ persistent project dashboard, issue discovery, release discussion threads,
 manual recognition for non-code contributions, the curated project feed, and
 richer contributor profiles.
 
-**Phase 3 (in progress)** — Discord-to-GitHub issue escalation.
+**Phase 3 (in progress)** — Discord-to-GitHub issue escalation, GitBook
+documentation search, package registry and author recognition.
 
 **Not yet built** — showcase promotion, GitHub Discussions integration, office
-hours automation, contributor onboarding, and additional funding or
-source-control providers.
+hours automation, contributor onboarding, and additional funding providers
+(Polar.sh is the obvious next one) or source-control platforms.

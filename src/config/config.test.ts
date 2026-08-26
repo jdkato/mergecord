@@ -176,22 +176,62 @@ roles:
     );
   });
 
-  it("rejects a role mixing sponsorship and contribution criteria", () => {
+  it("rejects a role combining more than one kind of criterion", () => {
+    // Each role answers one question, so a person can hold each independently.
+    const combinations = [
+      "    github_sponsors: true\n    github:\n      merged_pr: true",
+      "    github_sponsors: true\n    packages: true",
+      "    packages: true\n    github:\n      merged_pr: true",
+    ];
+
+    for (const criteria of combinations) {
+      assert.throws(
+        () => parseConfig(`${MINIMAL}\nroles:\n  hybrid:\n    name: Hybrid\n${criteria}\n`, {}),
+        /combines more than one kind of criterion/,
+        `expected these to be rejected together:\n${criteria}`,
+      );
+    }
+  });
+
+  it("requires a registry when a role is earned by publishing packages", () => {
     assert.throws(
       () =>
         parseConfig(
           `${MINIMAL}
 roles:
-  hybrid:
-    name: Hybrid
-    github_sponsors: true
-    github:
-      merged_pr: true
+  package_author:
+    name: Package Author
+    packages: true
 `,
           {},
         ),
-      /mixes sponsorship and contribution/,
+      /no "packages.repository" is configured/,
     );
+  });
+
+  it("defaults a package role to permanent", () => {
+    const config = parseConfig(
+      `${MINIMAL}
+packages:
+  repository: packages
+roles:
+  package_author:
+    name: Package Author
+    packages: true
+`,
+      {},
+    );
+
+    const role = config.roles.find((candidate) => candidate.key === "package_author");
+    assert.equal(role?.permanent, true);
+    assert.deepEqual(role?.criterion, { kind: "package", minimumPackages: 1 });
+  });
+
+  it("defaults excluded package owners to the project's own organization", () => {
+    const config = parseConfig(`${MINIMAL}\npackages:\n  repository: packages\n`, {});
+
+    assert.deepEqual(config.packages?.excludeOwners, ["vale-cli"]);
+    assert.equal(config.packages?.path, "library.json");
   });
 
   it("rejects two roles mapping to the same Discord role name", () => {
@@ -234,8 +274,11 @@ describe("the shipped example config", () => {
   // Guards against the documented config drifting away from the schema.
   const source = readFileSync(new URL("../../config/forgecord.example.yml", import.meta.url), "utf8");
 
+  /** Every variable the example expects, matching .env.example. */
+  const ENV = { DISCORD_GUILD_ID: "123456789", GITBOOK_SPACE_ID: "space-abc" };
+
   it("parses with the environment it documents", () => {
-    const config = parseConfig(source, { DISCORD_GUILD_ID: "123456789" });
+    const config = parseConfig(source, ENV);
 
     assert.equal(config.project.name, "Vale");
     assert.equal(config.discord.guildId, "123456789");
@@ -243,20 +286,39 @@ describe("the shipped example config", () => {
   });
 
   it("defines every role kind the bot supports", () => {
-    const config = parseConfig(source, { DISCORD_GUILD_ID: "1" });
+    const config = parseConfig(source, ENV);
     const kinds = new Set(config.roles.map((role) => role.criterion.kind));
 
-    assert.deepEqual([...kinds].sort(), ["contribution", "manual", "sponsor"]);
+    assert.deepEqual([...kinds].sort(), ["contribution", "manual", "package", "sponsor"]);
   });
 
   it("makes Contributor permanent and Sponsor revocable", () => {
-    const config = parseConfig(source, { DISCORD_GUILD_ID: "1" });
+    const config = parseConfig(source, ENV);
 
     assert.equal(config.roles.find((role) => role.key === "contributor")?.permanent, true);
     assert.equal(config.roles.find((role) => role.key === "sponsor")?.permanent, false);
   });
 
-  it("fails helpfully when the documented environment is missing", () => {
-    assert.throws(() => parseConfig(source, {}), /DISCORD_GUILD_ID/);
+  it("sets a public docs site, so search results are openable", () => {
+    // Without this the /docs command links into the GitBook application.
+    const config = parseConfig(source, ENV);
+
+    // The docs host, not the project's main domain: Vale's documentation is
+    // Git-synced to docs.vale.sh while vale.sh serves the marketing site.
+    assert.equal(config.gitbook?.spaceId, "space-abc");
+    assert.equal(config.gitbook?.siteUrl, "https://docs.vale.sh");
+  });
+
+  it("names every variable it requires when the environment is empty", () => {
+    for (const variable of Object.keys(ENV)) {
+      const partial = { ...ENV };
+      delete (partial as Record<string, string>)[variable];
+
+      assert.throws(
+        () => parseConfig(source, partial),
+        new RegExp(variable),
+        `expected a missing ${variable} to be reported by name`,
+      );
+    }
   });
 });

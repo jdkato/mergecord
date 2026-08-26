@@ -213,6 +213,101 @@ export function contributorEmbed(config: ForgecordConfig, options: ContributorVi
   return embed.addFields(fields);
 }
 
+export function newPackageEmbed(
+  config: ForgecordConfig,
+  entry: { name: string; description: string | null; homepage: string | null; repository: string | null; tags: string[] },
+): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.contributor)
+    .setTitle(`📦 New package: ${truncate(entry.name, 200)}`)
+    .setFooter({ text: config.project.name })
+    .setTimestamp(new Date());
+
+  if (entry.homepage) embed.setURL(entry.homepage);
+  if (entry.description) embed.setDescription(truncate(entry.description, 1000));
+
+  if (entry.repository) {
+    embed.addFields({
+      name: "Maintained by",
+      value: `[${entry.repository}](https://github.com/${entry.repository})`,
+      inline: true,
+    });
+  }
+
+  if (entry.tags.length > 0) {
+    embed.addFields({ name: "Tags", value: entry.tags.join(", "), inline: true });
+  }
+
+  return embed;
+}
+
+export function packagesEmbed(
+  config: ForgecordConfig,
+  entries: { name: string; description: string | null; homepage: string | null; tags: string[] }[],
+  filterTag: string | null,
+): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.info)
+    .setTitle(filterTag ? `Packages — ${filterTag}` : "Packages")
+    .setFooter({ text: config.project.name });
+
+  if (entries.length === 0) {
+    return embed.setDescription(
+      filterTag ? "No packages carry that tag." : "The package registry is empty.",
+    );
+  }
+
+  const lines = entries.map((entry) => {
+    const name = entry.homepage ? `[**${entry.name}**](${entry.homepage})` : `**${entry.name}**`;
+    return entry.description ? `${name} — ${truncate(entry.description, 120)}` : name;
+  });
+
+  return embed.setDescription(truncate(lines.join("\n"), DESCRIPTION_LIMIT));
+}
+
+export function docsEmbed(
+  config: ForgecordConfig,
+  query: string,
+  results: { title: string; url: string | null; excerpt: string | null; ancestors: string[] }[],
+): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.info)
+    .setTitle(`Documentation — ${truncate(query, 200)}`)
+    .setFooter({ text: config.project.name });
+
+  if (results.length === 0) {
+    return embed.setDescription(
+      `Nothing in the documentation matched that. Try fewer or more general words.`,
+    );
+  }
+
+  for (const result of results.slice(0, 5)) {
+    // The breadcrumb is what makes two similarly named pages distinguishable.
+    const heading = result.ancestors.length > 0
+      ? `${result.ancestors.join(" › ")} › ${result.title}`
+      : result.title;
+
+    const value = [
+      result.excerpt ? truncate(collapseWhitespace(result.excerpt), 300) : null,
+      result.url ? `[Open](${result.url})` : null,
+    ]
+      .filter((line): line is string => Boolean(line))
+      .join("\n");
+
+    embed.addFields({
+      name: truncate(heading, 256),
+      value: value || "_No preview available._",
+    });
+  }
+
+  return embed;
+}
+
+/** Search excerpts arrive with newlines and runs of spaces that waste an embed. */
+export function collapseWhitespace(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
 export function issuesEmbed(
   config: ForgecordConfig,
   issues: IssueSummary[],

@@ -410,6 +410,43 @@ export class SqliteStore implements Store {
     return row.present === 1;
   }
 
+  /* Packages ------------------------------------------------------------- */
+
+  async markPackageSeen(pkg: {
+    name: string;
+    owner: string | null;
+    repository: string | null;
+  }): Promise<boolean> {
+    // An upsert cannot distinguish a first sighting from a refresh, and that
+    // distinction is the whole point: it decides whether to announce.
+    return this.db.transaction(() => {
+      const existing = this.db.prepare("SELECT 1 FROM known_packages WHERE name = ?").get(pkg.name);
+
+      if (existing) {
+        // Ownership can move between accounts; the first-seen date cannot.
+        this.db
+          .prepare("UPDATE known_packages SET owner = ?, repository = ? WHERE name = ?")
+          .run(pkg.owner, pkg.repository, pkg.name);
+        return false;
+      }
+
+      this.db
+        .prepare(
+          `INSERT INTO known_packages (name, owner, repository, first_seen_at)
+           VALUES (?, ?, ?, ?)`,
+        )
+        .run(pkg.name, pkg.owner, pkg.repository, toEpoch(new Date()));
+      return true;
+    })();
+  }
+
+  async countPackagesByOwner(owner: string): Promise<number> {
+    const row = this.db
+      .prepare("SELECT COUNT(*) AS count FROM known_packages WHERE owner = ? COLLATE NOCASE")
+      .get(owner) as { count: number };
+    return row.count;
+  }
+
   /* Escalation ----------------------------------------------------------- */
 
   async recordEscalation(record: Omit<EscalationRecord, "escalatedAt">): Promise<void> {

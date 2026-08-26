@@ -1,7 +1,9 @@
 import type { BotContext } from "../context.js";
 import { contributorCommand, helpCommand } from "./contributor.js";
+import { docsCommand } from "./docs.js";
 import { escalateCommand, escalateModalHandler } from "./escalate.js";
 import { linkCommand, unlinkCommand } from "./link.js";
+import { packagesCommand } from "./packages.js";
 import { issuesCommand, projectCommand, releasesCommand, sponsorsCommand } from "./project.js";
 import { buildRecognizeCommand, buildUnrecognizeCommand } from "./recognize.js";
 import type { Command, ModalHandler } from "./types.js";
@@ -23,6 +25,11 @@ export function buildCommands(ctx: BotContext): Command[] {
     sponsorsCommand,
     helpCommand,
   ];
+
+  // Only offered when the backing integration is configured, so a command
+  // never appears merely to report that it is unavailable.
+  if (ctx.config.gitbook) commands.push(docsCommand);
+  if (ctx.config.packages) commands.push(packagesCommand);
 
   // Recognition commands are built from config so their role choices match the
   // roles this project actually defines.

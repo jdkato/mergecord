@@ -14,6 +14,8 @@ export interface Secrets {
   httpPort: number;
   databasePath: string;
   configPath: string;
+  /** Null when documentation search is not configured. */
+  gitbookToken: string | null;
 }
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
@@ -56,5 +58,6 @@ export function loadSecrets(env: NodeJS.ProcessEnv = process.env): Secrets {
     httpPort,
     databasePath: optional(env, "DATABASE_PATH") ?? "./forgecord.db",
     configPath: optional(env, "CONFIG_PATH") ?? "./config/forgecord.yml",
+    gitbookToken: optional(env, "GITBOOK_TOKEN"),
   };
 }

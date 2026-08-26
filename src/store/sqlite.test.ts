@@ -144,6 +144,43 @@ describe("contributions", () => {
   });
 });
 
+describe("known packages", () => {
+  const pkg = (name: string, owner: string | null = "alice") => ({
+    name,
+    owner,
+    repository: owner ? `${owner}/${name}` : null,
+  });
+
+  it("reports a package as new exactly once", async () => {
+    assert.equal(await store.markPackageSeen(pkg("Google")), true);
+    assert.equal(await store.markPackageSeen(pkg("Google")), false);
+  });
+
+  it("refreshes ownership when a package changes hands", async () => {
+    await store.markPackageSeen(pkg("Google", "alice"));
+    await store.markPackageSeen(pkg("Google", "bob"));
+
+    assert.equal(await store.countPackagesByOwner("alice"), 0);
+    assert.equal(await store.countPackagesByOwner("bob"), 1);
+  });
+
+  it("counts packages per owner, case-insensitively", async () => {
+    await store.markPackageSeen(pkg("AsciiDoc", "redhat-documentation"));
+    await store.markPackageSeen(pkg("RedHat", "redhat-documentation"));
+
+    assert.equal(await store.countPackagesByOwner("REDHAT-Documentation"), 2);
+  });
+
+  it("counts nothing for an owner with no packages", async () => {
+    assert.equal(await store.countPackagesByOwner("nobody"), 0);
+  });
+
+  it("tolerates a package with no determinable owner", async () => {
+    assert.equal(await store.markPackageSeen(pkg("Orphan", null)), true);
+    assert.equal(await store.countPackagesByOwner("alice"), 0);
+  });
+});
+
 describe("announcement claims", () => {
   it("only lets one caller claim a milestone", async () => {
     assert.equal(await store.markMilestoneAnnounced(7, 10), true);

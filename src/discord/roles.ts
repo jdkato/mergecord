@@ -18,6 +18,8 @@ export interface RoleDecisionInput {
   roles: RoleConfig[];
   /** Merged pull requests across every configured repository. */
   contributionTotal: number;
+  /** Packages published to the project's registry under this person's account. */
+  packageCount: number;
   supporter: SupporterStatus | undefined;
   /** Role keys a maintainer granted explicitly. */
   manualRoleKeys: ReadonlySet<string>;
@@ -73,6 +75,8 @@ function satisfiesCriterion(role: RoleConfig, input: RoleDecisionInput): boolean
       return qualifiesForContributionRole(input.contributionTotal, role.criterion.minimumMergedPrs);
     case "sponsor":
       return qualifiesForSponsorRole(input.supporter, role.criterion);
+    case "package":
+      return input.packageCount >= role.criterion.minimumPackages;
     case "manual":
       return false;
   }

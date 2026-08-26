@@ -229,6 +229,17 @@ export class GitHubClient {
     }
   }
 
+  /** Reads a text file from a repository at its default branch. */
+  async getFileContents(repo: string, path: string): Promise<string> {
+    const { data } = await this.rest.repos.getContent({ owner: this.org, repo, path });
+
+    if (Array.isArray(data) || data.type !== "file" || typeof data.content !== "string") {
+      throw new Error(`${repo}/${path} is not a file`);
+    }
+
+    return Buffer.from(data.content, data.encoding as BufferEncoding).toString("utf8");
+  }
+
   /**
    * Opens an issue. Unlike every other call here this writes to GitHub, so it
    * needs a token with issue write access.
