@@ -155,6 +155,27 @@ function contributorReference(contributor: { login: string; mention: string | nu
   return contributor.mention ?? `[@${contributor.login}](https://github.com/${contributor.login})`;
 }
 
+
+/**
+ * A third-party release, as feed news. Clearly attributed and compact: it is
+ * someone else's release, so their notes are summarized rather than
+ * republished in full.
+ */
+export function externalReleaseView(config: ForgecordConfig, release: ReleaseSummary): ContainerBuilder {
+  const lines = [`## 🧩 [${truncate(releaseTitle(release), 200)}](${release.htmlUrl})`];
+  if (release.body?.trim()) lines.push(truncate(release.body.trim(), 600));
+
+  const footer = [
+    release.author ? `by [${release.author.login}](https://github.com/${release.author.login})` : null,
+    "third-party release",
+    config.project.name,
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(" · ");
+
+  return announcementView(COLORS.info, lines.join("\n"), footer);
+}
+
 export function firstContributionView(
   config: ForgecordConfig,
   contributor: { login: string; mention: string | null },

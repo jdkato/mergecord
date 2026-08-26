@@ -82,9 +82,9 @@ export class GitHubClient {
    * their `owner/name` form, which is both how they are configured and how
    * they are told apart from the project's own.
    *
-   * Only contributions fan out this wide. Releases, issues, and statistics
-   * stay project-only — a third-party integration's releases are not the
-   * project's news.
+   * Contributions fan out this wide, and third-party releases reach the feed
+   * as ecosystem news. The releases channel, issues, and statistics stay
+   * project-only.
    */
   contributionTargets(): { owner: string; repo: string; key: string }[] {
     return [
@@ -102,6 +102,10 @@ export class GitHubClient {
 
   get organization(): string {
     return this.org;
+  }
+
+  get externalRepositories(): string[] {
+    return [...this.externalRepos];
   }
 
   /** The account whose GitHub Sponsors are tracked; defaults to the organization. */
@@ -190,6 +194,35 @@ export class GitHubClient {
       url: item.html_url,
       stars: item.stargazers_count ?? 0,
     }));
+  }
+
+  /**
+   * Most recent releases of the tracked third-party repositories, keyed by
+   * their qualified owner/name form. These are ecosystem news, not project
+   * news — callers route them to the feed, never the releases channel.
+   */
+  async listRecentExternalReleases(perRepo = 10): Promise<ReleaseSummary[]> {
+    const settled = await Promise.allSettled(
+      this.externalRepos.map(async (qualified) => {
+        const [owner, repo] = qualified.split("/");
+        const { data } = await this.rest.repos.listReleases({ owner: owner!, repo: repo!, per_page: perRepo });
+        return data.map((release) => toReleaseSummary(qualified, release));
+      }),
+    );
+
+    const releases: ReleaseSummary[] = [];
+    settled.forEach((outcome, index) => {
+      if (outcome.status === "fulfilled") {
+        releases.push(...outcome.value);
+      } else {
+        this.log.warn("Listing third-party releases failed for one repository", {
+          repository: this.externalRepos[index],
+          error: outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason),
+        });
+      }
+    });
+
+    return releases.sort((a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0));
   }
 
   /** Most recent releases across every configured repository, newest first. */

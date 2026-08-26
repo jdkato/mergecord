@@ -1,7 +1,8 @@
 import { ChannelType, type TextBasedChannel } from "discord.js";
 
 import { resolveChannel, type BotContext } from "../discord/context.js";
-import { releaseView, v2Payload } from "../discord/embeds.js";
+import { externalReleaseView, releaseView, v2Payload } from "../discord/embeds.js";
+import { isExternalRepository } from "../config/schema.js";
 import type { ReleaseSummary } from "../github/client.js";
 import { logger } from "../util/logger.js";
 
@@ -19,11 +20,15 @@ const log = logger.child({ component: "releases" });
 const THREAD_NAME_LIMIT = 100;
 
 export async function announceRelease(ctx: BotContext, release: ReleaseSummary): Promise<boolean> {
-  const channel = await resolveChannel(ctx, ctx.config.discord.channels.releases);
+  // Third-party releases are ecosystem news: they go to the feed, clearly
+  // attributed, and never share the first-party releases channel.
+  const external = isExternalRepository(release.repository);
+  const reference = external ? ctx.config.discord.channels.projectFeed : ctx.config.discord.channels.releases;
+  const channel = await resolveChannel(ctx, reference);
 
   if (!channel) {
-    log.warn("No releases channel configured or found; skipping announcement", {
-      configured: ctx.config.discord.channels.releases ?? "(unset)",
+    log.warn("No channel configured or found; skipping announcement", {
+      configured: reference ?? "(unset)",
       repository: release.repository,
     });
     return false;
@@ -31,11 +36,12 @@ export async function announceRelease(ctx: BotContext, release: ReleaseSummary):
 
   if (!("send" in channel) || typeof channel.send !== "function") return false;
 
-  const message = await channel.send(v2Payload(releaseView(ctx.config, release)));
+  const view = external ? externalReleaseView(ctx.config, release) : releaseView(ctx.config, release);
+  const message = await channel.send(v2Payload(view));
 
   // A thread keeps release discussion attached to the release instead of
-  // scattering it through the channel.
-  await createDiscussionThread(channel, message, release);
+  // scattering it through the channel. Feed posts stay threadless.
+  if (!external) await createDiscussionThread(channel, message, release);
 
   log.info("Announced release", { repository: release.repository, tag: release.tagName });
   return true;
@@ -77,11 +83,15 @@ const seededKey = (repository: string) => `releases:seeded:${repository}`;
  */
 export async function pollReleases(ctx: BotContext): Promise<{ announced: number; seeded: number }> {
   const seedingRepos = new Set<string>();
-  for (const repository of ctx.github.repositories) {
+  for (const repository of [...ctx.github.repositories, ...ctx.github.externalRepositories]) {
     if ((await ctx.store.getState(seededKey(repository))) === null) seedingRepos.add(repository);
   }
 
-  const releases = await ctx.github.listRecentReleases(seedingRepos.size > 0 ? 100 : 5);
+  const depth = seedingRepos.size > 0 ? 100 : 5;
+  const releases = [
+    ...(await ctx.github.listRecentReleases(depth)),
+    ...(await ctx.github.listRecentExternalReleases(depth)),
+  ];
 
   const result = { announced: 0, seeded: 0 };
 
