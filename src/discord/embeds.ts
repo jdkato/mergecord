@@ -411,9 +411,8 @@ export function welcomeView(config: MergecordConfig, mention: string, wavers: st
 
   container.addTextDisplayComponents(
     new TextDisplayBuilder().setContent(
-      `Welcome, ${mention}! This server is where ${config.project.name} gets built and talked about.\n\n` +
-        "Run \`/contribute\` whenever you want a place to start, or \`/link github\` to have your " +
-        "contributions recognized here.",
+      `Welcome, ${mention} — this is where ${config.project.name} gets built.\n\n` +
+        "\`/contribute\` finds you a place to start · \`/link github\` gets your work recognized.",
     ),
   );
 
