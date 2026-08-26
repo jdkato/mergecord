@@ -128,6 +128,11 @@ export interface Store {
   /** Packages published under a GitHub owner, matched case-insensitively. */
   countPackagesByOwner(owner: string): Promise<number>;
 
+  /* Events ---------------------------------------------------------------- */
+  recordScheduledEvent(key: string, discordEventId: string, startsAt: Date): Promise<void>;
+  getScheduledEvent(key: string): Promise<{ discordEventId: string; startsAt: Date } | null>;
+  forgetScheduledEvent(key: string): Promise<void>;
+
   /* Escalation ----------------------------------------------------------- */
   recordEscalation(record: Omit<EscalationRecord, "escalatedAt">): Promise<void>;
   getEscalation(discordMessageId: string): Promise<EscalationRecord | null>;

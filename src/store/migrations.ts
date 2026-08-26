@@ -126,6 +126,17 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_known_packages_owner ON known_packages (owner COLLATE NOCASE);
   `,
+
+  // 6 — project events already published to Discord, so a scheduled event is
+  // created once and can be found again to update or cancel.
+  `
+  CREATE TABLE scheduled_events (
+    event_key         TEXT PRIMARY KEY,
+    discord_event_id  TEXT NOT NULL,
+    starts_at         INTEGER NOT NULL,
+    created_at        INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function migrate(db: Database): number {

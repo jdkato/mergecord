@@ -7,6 +7,7 @@ import { createClient, registerInteractionHandler } from "./discord/client.js";
 import { getRoleResolver, type BotContext } from "./discord/context.js";
 import { GitHubClient } from "./github/client.js";
 import { updateDashboard } from "./dashboard/service.js";
+import { syncEvents } from "./events/service.js";
 import { GitBookClient } from "./gitbook/client.js";
 import { createHttpServer } from "./http/server.js";
 import { LinkingService } from "./identity/linking.js";
@@ -151,6 +152,16 @@ async function onReady(ctx: BotContext): Promise<void> {
       runOnStart: true,
       run: () => updateDashboard(ctx),
     },
+    ...(ctx.config.events
+      ? [
+          {
+            name: "events",
+            intervalMs: ctx.config.schedule.eventsMs,
+            runOnStart: true,
+            run: () => syncEvents(ctx),
+          },
+        ]
+      : []),
   ]);
 }
 
