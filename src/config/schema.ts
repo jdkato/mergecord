@@ -183,6 +183,8 @@ export const configSchema = z.object({
       path: z.string().min(1).default("events.json"),
       /** Used when an entry gives a start time but no end; Discord requires one. */
       default_duration_minutes: z.number().int().positive().default(60),
+      /** Discord roles permitted to add events. Empty falls back to Manage Events. */
+      allowed_roles: z.array(z.string().min(1)).default([]),
     })
     .optional(),
 
@@ -357,7 +359,7 @@ export interface ForgecordConfig {
     allowedRoles: string[];
     branchPrefix: string;
   };
-  events?: { repository: string; path: string; defaultDurationMinutes: number };
+  events?: { repository: string; path: string; defaultDurationMinutes: number; allowedRoles: string[] };
   packages?: { repository: string; path: string; excludeOwners: string[] };
   gitbook?: { spaceId: string; siteUrl: string | null };
   algolia?: { appId: string; searchKey: string; index: string };
@@ -570,6 +572,7 @@ export function normalize(raw: RawConfig): ForgecordConfig {
       repository: raw.events.repository,
       path: raw.events.path,
       defaultDurationMinutes: raw.events.default_duration_minutes,
+      allowedRoles: raw.events.allowed_roles,
     };
   }
 

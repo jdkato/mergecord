@@ -3,6 +3,7 @@ import { contributeCommand } from "./contribute.js";
 import { contributorCommand, helpCommand } from "./contributor.js";
 import { docsCommand } from "./docs.js";
 import { escalateCommand, escalateModalHandler } from "./escalate.js";
+import { eventCommand, eventModalHandler } from "./event.js";
 import { faqCommand, faqModalHandler } from "./faq.js";
 import { linkCommand, unlinkCommand } from "./link.js";
 import { packagesCommand } from "./packages.js";
@@ -35,6 +36,7 @@ export function buildCommands(ctx: BotContext): Command[] {
   // Only offered when the backing integration is configured, so a command
   // never appears merely to report that it is unavailable.
   if (ctx.config.gitbook || ctx.config.algolia) commands.push(docsCommand);
+  if (ctx.config.events) commands.push(eventCommand);
   if (ctx.config.packages) commands.push(packagesCommand);
 
   // Recognition commands are built from config so their role choices match the
@@ -52,5 +54,5 @@ export function buildCommands(ctx: BotContext): Command[] {
 
 /** Modals arrive as their own interaction, so they are registered separately. */
 export function buildModalHandlers(): ModalHandler[] {
-  return [escalateModalHandler, showcaseModalHandler, faqModalHandler];
+  return [escalateModalHandler, eventModalHandler, showcaseModalHandler, faqModalHandler];
 }
