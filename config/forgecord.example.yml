@@ -4,6 +4,7 @@
 # instead (see .env.example), so nothing here is sensitive.
 #
 # Any string may reference an environment variable as ${VAR} or ${VAR:-default}.
+# References inside comments, like the ones above, are left alone.
 
 project:
   name: Vale
@@ -58,6 +59,9 @@ roles:
   # An optional higher tier. The threshold is whole currency units per month,
   # summed across the providers listed above, so splitting support between
   # platforms is not penalised.
+  #
+  # Note that tiers stack: someone giving 100 a month holds both Sponsor and
+  # Gold Sponsor, since both criteria are satisfied.
   gold_sponsor:
     name: Gold Sponsor
     github_sponsors: true
@@ -81,7 +85,7 @@ roles:
 feed:
   # Merged pull requests carrying any of these labels get a post in the project
   # feed. Empty by default: routine merges should not reach Discord, so this is
-  # opt-in rather than opt-out.
+  # opt-in rather than opt-out. Matched case-insensitively.
   significant_pr_labels: []
   #   - breaking-change
   #   - enhancement
@@ -104,19 +108,7 @@ schedule:
 
   # How often to rewrite the dashboard message. The "last updated" line is a
   # Discord relative timestamp, so it keeps counting up between rewrites.
-  feed:
-  # Merged pull requests carrying any of these labels get a post in the project
-  # feed. Empty by default: routine merges should not reach Discord, so this is
-  # opt-in rather than opt-out.
-  significant_pr_labels: []
-  #   - breaking-change
-  #   - enhancement
-
-  # Welcome new sponsors in the feed. Sponsorships marked private on GitHub are
-  # acknowledged without naming anyone, and amounts are never shown.
-  announce_new_sponsors: true
-
-dashboard: 15m
+  dashboard: 15m
 
 privacy:
   # Sponsorship amounts are never displayed while this is false. They are
