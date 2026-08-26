@@ -200,12 +200,15 @@ export function significantPullRequestView(
   pr: { repository: string; number: number; title: string; htmlUrl: string; labels: string[] },
 ): ContainerBuilder {
   const who = contributor.mention ?? `\`@${contributor.login}\``;
-  const labels = pr.labels.length > 0 ? `\n${truncate(pr.labels.join(", "), 200)}` : "";
+  const footer = [
+    pr.labels.length > 0 ? truncate(pr.labels.join(", "), 200) : null,
+    config.project.name,
+  ].filter((part): part is string => Boolean(part));
 
   return announcementView(
     COLORS.release,
-    `## 🔧 Merged\n**[\`${pr.repository}\` #${pr.number} — ${truncate(pr.title, 160)}](${pr.htmlUrl})**\nby ${who}${labels}`,
-    config.project.name,
+    `## 🔧 Merged\n**[\`${pr.repository}\` #${pr.number} — ${truncate(pr.title, 160)}](${pr.htmlUrl})**\nby ${who}`,
+    footer.join(" · "),
   );
 }
 
