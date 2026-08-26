@@ -1,0 +1,241 @@
+import { EmbedBuilder, type APIEmbedField } from "discord.js";
+
+import type { ForgecordConfig } from "../config/schema.js";
+import type { ContributorProfile } from "../contributors/service.js";
+import type { IssueSummary, ReleaseSummary } from "../github/client.js";
+import type { SupporterStatus } from "../sponsors/service.js";
+
+/** Discord's hard limits; exceeding either is a 400 from the API. */
+const DESCRIPTION_LIMIT = 4096;
+const FIELD_VALUE_LIMIT = 1024;
+
+const COLORS = {
+  release: 0x5865f2,
+  contributor: 0x57f287,
+  sponsor: 0xeb459e,
+  info: 0x5865f2,
+} as const;
+
+export function truncate(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  // Leave room for the ellipsis and try to break on a line boundary.
+  const slice = text.slice(0, limit - 1);
+  const lastBreak = slice.lastIndexOf("\n");
+  const cut = lastBreak > limit * 0.6 ? slice.slice(0, lastBreak) : slice;
+  return `${cut}…`;
+}
+
+export function releaseEmbed(config: ForgecordConfig, release: ReleaseSummary): EmbedBuilder {
+  const title = release.name?.trim()
+    ? `${release.repository} ${release.tagName} — ${release.name.trim()}`
+    : `${release.repository} ${release.tagName}`;
+
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.release)
+    .setTitle(truncate(title, 256))
+    .setURL(release.htmlUrl)
+    .setFooter({ text: release.prerelease ? `${config.project.name} · prerelease` : config.project.name });
+
+  if (release.body?.trim()) {
+    embed.setDescription(truncate(release.body.trim(), DESCRIPTION_LIMIT));
+  }
+  if (release.publishedAt) embed.setTimestamp(release.publishedAt);
+  if (release.author) {
+    embed.setAuthor({
+      name: release.author.login,
+      url: `https://github.com/${release.author.login}`,
+      iconURL: release.author.avatarUrl,
+    });
+  }
+
+  return embed;
+}
+
+export function firstContributionEmbed(
+  config: ForgecordConfig,
+  contributor: { login: string; mention: string | null },
+  pr: { repository: string; number: number; title: string; htmlUrl: string },
+): EmbedBuilder {
+  const who = contributor.mention ?? `\`@${contributor.login}\``;
+
+  return new EmbedBuilder()
+    .setColor(COLORS.contributor)
+    .setTitle("🎉 New contributor!")
+    .setDescription(
+      `${who} just had their first contribution merged into \`${pr.repository}\`.\n\n` +
+        `**[#${pr.number} — ${truncate(pr.title, 180)}](${pr.htmlUrl})**`,
+    )
+    .setFooter({ text: config.project.name })
+    .setTimestamp(new Date());
+}
+
+export function milestoneEmbed(
+  config: ForgecordConfig,
+  contributor: { login: string; mention: string | null },
+  milestone: number,
+): EmbedBuilder {
+  const who = contributor.mention ?? `\`@${contributor.login}\``;
+
+  return new EmbedBuilder()
+    .setColor(COLORS.contributor)
+    .setTitle("🎈 Contribution milestone")
+    .setDescription(`${who} has now had **${milestone}** contributions merged into ${config.project.name}.`)
+    .setFooter({ text: config.project.name })
+    .setTimestamp(new Date());
+}
+
+export function contributorEmbed(
+  config: ForgecordConfig,
+  options: {
+    displayName: string;
+    githubLogin: string;
+    avatarUrl?: string | null;
+    profile: ContributorProfile | null;
+    roleNames: string[];
+    isSupporter: boolean;
+  },
+): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.contributor)
+    .setTitle(options.displayName)
+    .setURL(`https://github.com/${options.githubLogin}`)
+    .setFooter({ text: config.project.name });
+
+  if (options.avatarUrl) embed.setThumbnail(options.avatarUrl);
+
+  const fields: APIEmbedField[] = [
+    { name: "GitHub", value: `[@${options.githubLogin}](https://github.com/${options.githubLogin})`, inline: true },
+  ];
+
+  if (options.profile?.contributorSince) {
+    fields.push({
+      name: "Contributor since",
+      value: formatMonth(options.profile.contributorSince),
+      inline: true,
+    });
+  }
+
+  if (options.profile && options.profile.repositories.length > 0) {
+    const lines = options.profile.repositories.map(
+      (repo) => `\`${repo.repository}\` — ${repo.mergedPrCount} merged PR${repo.mergedPrCount === 1 ? "" : "s"}`,
+    );
+    fields.push({
+      name: `Repositories (${options.profile.totalContributions} total)`,
+      value: truncate(lines.join("\n"), FIELD_VALUE_LIMIT),
+    });
+  }
+
+  if (options.roleNames.length > 0) {
+    fields.push({ name: "Roles", value: truncate(options.roleNames.join("\n"), FIELD_VALUE_LIMIT) });
+  }
+
+  // Sponsorship is acknowledged, never quantified. Amounts drive role
+  // thresholds and stay out of anything rendered publicly.
+  if (options.isSupporter) {
+    fields.push({ name: "Support", value: `Supports ${config.project.name} 💜` });
+  }
+
+  if (!options.profile && !options.isSupporter) {
+    embed.setDescription("No merged contributions recorded yet — that just means there is room to start.");
+  }
+
+  return embed.addFields(fields);
+}
+
+export function issuesEmbed(
+  config: ForgecordConfig,
+  issues: IssueSummary[],
+  filterLabel: string | null,
+): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.info)
+    .setTitle(filterLabel ? `Open issues — ${filterLabel}` : "Open issues")
+    .setFooter({ text: config.project.name });
+
+  if (issues.length === 0) {
+    return embed.setDescription(
+      filterLabel
+        ? `Nothing open with that label right now.`
+        : "No open issues found across the configured repositories.",
+    );
+  }
+
+  const lines = issues.map(
+    (issue) => `\`${issue.repository}\` [#${issue.number} — ${truncate(issue.title, 90)}](${issue.htmlUrl})`,
+  );
+
+  return embed.setDescription(truncate(lines.join("\n"), DESCRIPTION_LIMIT));
+}
+
+export function sponsorsEmbed(
+  config: ForgecordConfig,
+  options: { total: number; supporters: SupporterStatus[] },
+): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.sponsor)
+    .setTitle(`Supporting ${config.project.name}`)
+    .setFooter({ text: config.project.name });
+
+  if (options.total === 0) {
+    return embed.setDescription(`${config.project.name} has no recurring sponsors yet.`);
+  }
+
+  const description = [
+    `**${options.total}** ${options.total === 1 ? "person or organization is" : "people and organizations are"} ` +
+      `currently supporting ${config.project.name}.`,
+  ];
+
+  if (options.supporters.length > 0) {
+    const names = options.supporters
+      .map((supporter) => `[@${supporter.githubLogin}](https://github.com/${supporter.githubLogin})`)
+      .join(", ");
+    description.push("", truncate(names, DESCRIPTION_LIMIT - description[0]!.length - 4));
+  }
+
+  return embed.setDescription(description.join("\n"));
+}
+
+export function projectEmbed(
+  config: ForgecordConfig,
+  options: {
+    latestReleases: { repository: string; tagName: string; htmlUrl: string }[];
+    openIssues: number;
+    openPullRequests: number;
+    contributors: number;
+    sponsors: number;
+  },
+): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.info)
+    .setTitle(`${config.project.name} — project status`)
+    .setTimestamp(new Date())
+    .setFooter({ text: config.project.name });
+
+  if (config.project.url) embed.setURL(config.project.url);
+
+  if (options.latestReleases.length > 0) {
+    const lines = options.latestReleases.map(
+      (release) => `\`${release.repository}\` [${release.tagName}](${release.htmlUrl})`,
+    );
+    embed.addFields({ name: "Latest releases", value: truncate(lines.join("\n"), FIELD_VALUE_LIMIT) });
+  }
+
+  embed.addFields(
+    {
+      name: "Development",
+      value: `Open issues: **${options.openIssues}**\nOpen PRs: **${options.openPullRequests}**`,
+      inline: true,
+    },
+    {
+      name: "Community",
+      value: `Contributors: **${options.contributors}**\nSponsors: **${options.sponsors}**`,
+      inline: true,
+    },
+  );
+
+  return embed;
+}
+
+function formatMonth(date: Date): string {
+  return date.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+}

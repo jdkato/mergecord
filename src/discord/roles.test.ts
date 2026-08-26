@@ -1,0 +1,155 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+
+import type { RoleConfig } from "../config/schema.js";
+import type { SupporterStatus } from "../sponsors/service.js";
+import { decideRoles, type RoleDecisionInput } from "./roles.js";
+
+const CONTRIBUTOR: RoleConfig = {
+  key: "contributor",
+  name: "Contributor",
+  permanent: true,
+  criterion: { kind: "contribution", minimumMergedPrs: 1 },
+};
+
+const SPONSOR: RoleConfig = {
+  key: "sponsor",
+  name: "Sponsor",
+  permanent: false,
+  criterion: { kind: "sponsor", providers: ["github_sponsors", "open_collective"], minimumMonthlyCents: 0 },
+};
+
+const GOLD: RoleConfig = {
+  key: "gold_sponsor",
+  name: "Gold Sponsor",
+  permanent: false,
+  criterion: { kind: "sponsor", providers: ["github_sponsors"], minimumMonthlyCents: 10_000 },
+};
+
+const MAINTAINER: RoleConfig = {
+  key: "maintainer",
+  name: "Maintainer",
+  permanent: true,
+  criterion: { kind: "manual" },
+};
+
+const supporter = (cents: number): SupporterStatus => ({
+  githubLogin: "alice",
+  monthlyAmountCents: cents,
+  providers: ["github_sponsors"],
+});
+
+const input = (over: Partial<RoleDecisionInput> = {}): RoleDecisionInput => ({
+  roles: [CONTRIBUTOR, SPONSOR, GOLD, MAINTAINER],
+  contributionTotal: 0,
+  supporter: undefined,
+  manualRoleKeys: new Set(),
+  currentRoleKeys: new Set(),
+  ...over,
+});
+
+const names = (roles: RoleConfig[]) => roles.map((role) => role.name).sort();
+
+describe("decideRoles", () => {
+  it("grants nothing to someone with no contributions or sponsorship", () => {
+    const decision = decideRoles(input());
+    assert.deepEqual(decision.add, []);
+    assert.deepEqual(decision.remove, []);
+  });
+
+  it("grants Contributor on a first merged pull request", () => {
+    const decision = decideRoles(input({ contributionTotal: 1 }));
+    assert.deepEqual(names(decision.add), ["Contributor"]);
+  });
+
+  it("lets someone hold Contributor and Sponsor at once", () => {
+    const decision = decideRoles(input({ contributionTotal: 5, supporter: supporter(500) }));
+    assert.deepEqual(names(decision.add), ["Contributor", "Sponsor"]);
+  });
+
+  it("grants a tier role alongside the base sponsor role", () => {
+    const decision = decideRoles(input({ supporter: supporter(10_000) }));
+    assert.deepEqual(names(decision.add), ["Gold Sponsor", "Sponsor"]);
+  });
+
+  it("never removes a permanent role once held", () => {
+    const decision = decideRoles(
+      input({ contributionTotal: 0, currentRoleKeys: new Set(["contributor"]) }),
+    );
+    assert.deepEqual(decision.remove, []);
+  });
+
+  it("removes a sponsor role when sponsorship lapses", () => {
+    const decision = decideRoles(
+      input({ supporter: undefined, currentRoleKeys: new Set(["sponsor", "gold_sponsor"]) }),
+    );
+    assert.deepEqual(names(decision.remove), ["Gold Sponsor", "Sponsor"]);
+  });
+
+  it("drops only the tier role when support falls below the threshold", () => {
+    const decision = decideRoles(
+      input({ supporter: supporter(500), currentRoleKeys: new Set(["sponsor", "gold_sponsor"]) }),
+    );
+    assert.deepEqual(names(decision.remove), ["Gold Sponsor"]);
+    assert.deepEqual(decision.add, []);
+  });
+
+  it("leaves a manual role alone when no maintainer granted it", () => {
+    const decision = decideRoles(input({ currentRoleKeys: new Set(["maintainer"]) }));
+    assert.deepEqual(decision.add, []);
+    assert.deepEqual(decision.remove, []);
+  });
+
+  it("grants a manual role a maintainer recorded", () => {
+    const decision = decideRoles(input({ manualRoleKeys: new Set(["maintainer"]) }));
+    assert.deepEqual(names(decision.add), ["Maintainer"]);
+  });
+
+  it("honours a manual grant of an automatic role", () => {
+    // Recognition for documentation, triage, or design, which merged pull
+    // request counts cannot see.
+    const decision = decideRoles(
+      input({ contributionTotal: 0, manualRoleKeys: new Set(["contributor"]) }),
+    );
+    assert.deepEqual(names(decision.add), ["Contributor"]);
+  });
+
+  it("keeps a manually granted sponsor role while the grant stands", () => {
+    const decision = decideRoles(
+      input({ manualRoleKeys: new Set(["sponsor"]), currentRoleKeys: new Set(["sponsor"]) }),
+    );
+    assert.deepEqual(decision.remove, []);
+  });
+
+  it("makes no changes when the current state already matches", () => {
+    const decision = decideRoles(
+      input({
+        contributionTotal: 5,
+        supporter: supporter(500),
+        currentRoleKeys: new Set(["contributor", "sponsor"]),
+      }),
+    );
+    assert.deepEqual(decision.add, []);
+    assert.deepEqual(decision.remove, []);
+  });
+
+  it("respects a raised contribution threshold", () => {
+    const strict: RoleConfig = {
+      ...CONTRIBUTOR,
+      criterion: { kind: "contribution", minimumMergedPrs: 5 },
+    };
+
+    assert.deepEqual(decideRoles(input({ roles: [strict], contributionTotal: 4 })).add, []);
+    assert.deepEqual(names(decideRoles(input({ roles: [strict], contributionTotal: 5 })).add), [
+      "Contributor",
+    ]);
+  });
+
+  it("removes a revocable contribution role when configured that way", () => {
+    const revocable: RoleConfig = { ...CONTRIBUTOR, permanent: false };
+    const decision = decideRoles(
+      input({ roles: [revocable], contributionTotal: 0, currentRoleKeys: new Set(["contributor"]) }),
+    );
+    assert.deepEqual(names(decision.remove), ["Contributor"]);
+  });
+});
