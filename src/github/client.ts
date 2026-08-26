@@ -181,6 +181,30 @@ export class GitHubClient {
     return total;
   }
 
+  /**
+   * Every label defined across the project's repositories, deduplicated
+   * case-insensitively and sorted by how many repositories define them, so
+   * the labels shared across the project surface first.
+   */
+  async listIssueLabels(): Promise<string[]> {
+    const labels = await this.fanOut("Listing labels", async (repo) => {
+      const { data } = await this.rest.issues.listLabelsForRepo({ owner: this.org, repo, per_page: 100 });
+      return data.map((label) => label.name);
+    });
+
+    const counts = new Map<string, { name: string; repos: number }>();
+    for (const name of labels) {
+      const key = name.toLowerCase();
+      const entry = counts.get(key) ?? { name, repos: 0 };
+      entry.repos += 1;
+      counts.set(key, entry);
+    }
+
+    return [...counts.values()]
+      .sort((a, b) => b.repos - a.repos || a.name.localeCompare(b.name))
+      .map((entry) => entry.name);
+  }
+
   /** Every repository carrying a topic, for ecosystem discovery. */
   async listTopicRepositories(topic: string): Promise<TopicRepository[]> {
     const items = await this.rest.paginate(this.rest.search.repos, {

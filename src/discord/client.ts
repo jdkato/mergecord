@@ -118,6 +118,16 @@ async function dispatch(
     return;
   }
 
+  if (interaction.isAutocomplete()) {
+    const command = commands.get(interaction.commandName);
+    if (command?.kind === "chat" && command.autocomplete) {
+      // A failed suggestion list should never surface as an error; the person
+      // can still type the value by hand.
+      await command.autocomplete(interaction, ctx).catch(() => interaction.respond([]).catch(() => null));
+    }
+    return;
+  }
+
   if (interaction.isMessageContextMenuCommand()) {
     const command = commands.get(interaction.commandName);
     if (command?.kind !== "message") {
@@ -133,6 +143,7 @@ function describe(interaction: Interaction): string | null {
   if (interaction.isChatInputCommand()) return `/${interaction.commandName}`;
   if (interaction.isMessageContextMenuCommand()) return `message:${interaction.commandName}`;
   if (interaction.isModalSubmit()) return `modal:${interaction.customId}`;
+  if (interaction.isAutocomplete()) return `autocomplete:${interaction.commandName}`;
   return null;
 }
 

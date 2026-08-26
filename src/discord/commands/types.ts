@@ -1,4 +1,5 @@
 import type {
+  AutocompleteInteraction,
   ChatInputCommandInteraction,
   MessageContextMenuCommandInteraction,
   ModalSubmitInteraction,
@@ -16,6 +17,8 @@ interface BaseCommand {
 export interface ChatCommand extends BaseCommand {
   kind: "chat";
   execute(interaction: ChatInputCommandInteraction, ctx: BotContext): Promise<void>;
+  /** Fills option suggestions for commands whose choices are live data. */
+  autocomplete?(interaction: AutocompleteInteraction, ctx: BotContext): Promise<void>;
 }
 
 /** A right-click action on a message, under Apps. */

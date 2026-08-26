@@ -1,4 +1,4 @@
-import { MessageFlags, SlashCommandBuilder, type ChatInputCommandInteraction } from "discord.js";
+import { MessageFlags, SlashCommandBuilder, type AutocompleteInteraction, type ChatInputCommandInteraction } from "discord.js";
 
 import { gatherProjectStatus } from "../../dashboard/service.js";
 import type { BotContext } from "../context.js";
@@ -81,6 +81,21 @@ export const releasesCommand: Command = {
   },
 };
 
+
+/**
+ * Labels change rarely and autocomplete fires on every keystroke, so the
+ * label list is fetched at most once every ten minutes.
+ */
+const LABEL_CACHE_MS = 10 * 60_000;
+let labelCache: { labels: string[]; fetchedAt: number } | null = null;
+
+async function cachedLabels(ctx: BotContext): Promise<string[]> {
+  if (labelCache && Date.now() - labelCache.fetchedAt < LABEL_CACHE_MS) return labelCache.labels;
+  const labels = await ctx.github.listIssueLabels();
+  labelCache = { labels, fetchedAt: Date.now() };
+  return labels;
+}
+
 export const issuesCommand: Command = {
   kind: "chat",
   name: "issues",
@@ -100,14 +115,20 @@ export const issuesCommand: Command = {
           .setName("label")
           .setDescription("Filter by label")
           .setRequired(false)
-          .addChoices(
-            { name: "good first issue", value: "good first issue" },
-            { name: "help wanted", value: "help wanted" },
-            { name: "documentation", value: "documentation" },
-            { name: "bug", value: "bug" },
-          ),
+          // The choices are the repositories' real labels, served live.
+          .setAutocomplete(true),
       )
       .toJSON();
+  },
+
+  async autocomplete(interaction: AutocompleteInteraction, ctx: BotContext) {
+    const typed = interaction.options.getFocused().toLowerCase();
+    const labels = await cachedLabels(ctx);
+    const matches = labels
+      .filter((label) => label.toLowerCase().includes(typed))
+      .slice(0, 25)
+      .map((label) => ({ name: label, value: label }));
+    await interaction.respond(matches);
   },
 
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
