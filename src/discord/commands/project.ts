@@ -37,6 +37,12 @@ export const releasesCommand: Command = {
     return new SlashCommandBuilder()
       .setName("releases")
       .setDescription("Recent releases across every configured repository")
+      .addBooleanOption((option) =>
+        option
+          .setName("share")
+          .setDescription("Post the reply in the channel instead of just to you")
+          .setRequired(false),
+      )
       .addStringOption((option) =>
         option.setName("repository").setDescription("Show only this repository").setRequired(false),
       )
@@ -44,7 +50,10 @@ export const releasesCommand: Command = {
   },
 
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    await interaction.deferReply();
+    // Listings are for the person asking unless they chose to share; a wall
+    // of issues in the middle of a conversation helps nobody.
+    const share = interaction.options.getBoolean("share") ?? false;
+    await interaction.deferReply(share ? {} : { flags: MessageFlags.Ephemeral });
 
     const repository = interaction.options.getString("repository");
 
@@ -80,6 +89,12 @@ export const issuesCommand: Command = {
     return new SlashCommandBuilder()
       .setName("issues")
       .setDescription("Open issues across every configured repository")
+      .addBooleanOption((option) =>
+        option
+          .setName("share")
+          .setDescription("Post the reply in the channel instead of just to you")
+          .setRequired(false),
+      )
       .addStringOption((option) =>
         option
           .setName("label")
@@ -96,7 +111,10 @@ export const issuesCommand: Command = {
   },
 
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    await interaction.deferReply();
+    // Listings are for the person asking unless they chose to share; a wall
+    // of issues in the middle of a conversation helps nobody.
+    const share = interaction.options.getBoolean("share") ?? false;
+    await interaction.deferReply(share ? {} : { flags: MessageFlags.Ephemeral });
 
     const label = interaction.options.getString("label");
     const issues = await ctx.github.listOpenIssues({
@@ -118,11 +136,20 @@ export const sponsorsCommand: Command = {
     return new SlashCommandBuilder()
       .setName("sponsors")
       .setDescription("Who is supporting the project")
+      .addBooleanOption((option) =>
+        option
+          .setName("share")
+          .setDescription("Post the reply in the channel instead of just to you")
+          .setRequired(false),
+      )
       .toJSON();
   },
 
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
-    await interaction.deferReply();
+    // Listings are for the person asking unless they chose to share; a wall
+    // of issues in the middle of a conversation helps nobody.
+    const share = interaction.options.getBoolean("share") ?? false;
+    await interaction.deferReply(share ? {} : { flags: MessageFlags.Ephemeral });
 
     const [total, supporters] = await Promise.all([
       ctx.store.countActiveSponsors(),
