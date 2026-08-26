@@ -534,5 +534,11 @@ richer contributor profiles.
 documentation search, package registry and author recognition, project events
 as Discord scheduled events, showcase promotion, contributor onboarding.
 
-**Not yet built** — GitHub Discussions integration, and additional funding
-providers (Polar.sh is the obvious next one) or source-control platforms.
+**Not yet built** — additional funding providers (Polar.sh is the obvious next
+one) and additional source-control platforms.
+
+**Deliberately not built** — GitHub Discussions integration. Vale's reference
+deployment turned Discussions off and uses Discord for that conversation
+instead, which is the arrangement this bot is built around: GitHub stays the
+source of truth for development, and Discord is where the discussion happens.
+Escalation is the path from one to the other.
