@@ -1,0 +1,10 @@
+<svg width="512" height="512" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Mergecord">
+  <!-- The git graph, phosphor on ink: two branches, one merge. -->
+  <rect width="256" height="256" fill="#0a0d0b"/>
+  <rect x="52" y="36" width="28" height="28" fill="#34d370"/>
+  <rect x="176" y="36" width="28" height="28" fill="#34d370"/>
+  <path d="M 66 64 L 66 188" stroke="#34d370" stroke-width="20"/>
+  <path d="M 190 64 L 190 110 L 76 110" stroke="#34d370" stroke-width="20" fill="none"/>
+  <rect x="46" y="188" width="40" height="40" fill="#34d370"/>
+  <rect x="150" y="188" width="60" height="14" fill="#1c2b21"/>
+</svg>
