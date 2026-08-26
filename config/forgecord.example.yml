@@ -85,6 +85,28 @@ roles:
     name: Community Helper
     manual: true
 
+# Optional. Lets maintainers promote a #showcase post into a pull request
+# adding an entry to the site's adopters list. Needs a GITHUB_TOKEN with write
+# access, like escalation.
+showcase:
+  repository: vale.sh
+  path: src/lib/data/adopters.json
+
+  # Must match the categories the site's own validator accepts, or the
+  # generated pull request fails CI.
+  categories:
+    - Cloud & infrastructure
+    - Community & services
+    - Data & observability
+    - Developer tools
+    - Enterprise
+    - Open source
+
+  allowed_roles:
+    - Maintainer
+
+  branch_prefix: showcase/
+
 # Optional. Publishes the project's events as native Discord scheduled events,
 # so community sessions get RSVPs and reminders rather than a message that
 # scrolls away. Needs the Manage Events permission.

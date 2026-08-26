@@ -473,6 +473,34 @@ export class SqliteStore implements Store {
     this.db.prepare("DELETE FROM scheduled_events WHERE event_key = ?").run(key);
   }
 
+  /* Showcase -------------------------------------------------------------- */
+
+  async recordPromotion(record: {
+    discordMessageId: string;
+    pullRequestUrl: string;
+    pullRequestNumber: number;
+    promotedBy: string;
+  }): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO promoted_messages
+           (discord_message_id, pull_request_url, pull_request_number, promoted_by, promoted_at)
+         VALUES (@discordMessageId, @pullRequestUrl, @pullRequestNumber, @promotedBy, @promotedAt)
+         ON CONFLICT (discord_message_id) DO NOTHING`,
+      )
+      .run({ ...record, promotedAt: toEpoch(new Date()) });
+  }
+
+  async getPromotion(discordMessageId: string): Promise<{ url: string; number: number } | null> {
+    const row = this.db
+      .prepare(
+        "SELECT pull_request_url, pull_request_number FROM promoted_messages WHERE discord_message_id = ?",
+      )
+      .get(discordMessageId) as { pull_request_url: string; pull_request_number: number } | undefined;
+
+    return row ? { url: row.pull_request_url, number: row.pull_request_number } : null;
+  }
+
   /* Escalation ----------------------------------------------------------- */
 
   async recordEscalation(record: Omit<EscalationRecord, "escalatedAt">): Promise<void> {

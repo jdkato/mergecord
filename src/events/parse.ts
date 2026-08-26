@@ -45,12 +45,21 @@ export function parseEventWindow(
   date: string,
   time: string | null | undefined,
   defaultDurationMinutes = 60,
+  endDate?: string | null,
 ): EventWindow {
   const day = parseDate(date);
+  const lastDay = endDate?.trim() ? parseDate(endDate) : null;
+
+  if (lastDay && lastDay.getTime() < day.getTime()) {
+    throw new EventParseError(`End date ${JSON.stringify(endDate)} is before ${JSON.stringify(date)}`);
+  }
+
+  const spansDays = lastDay !== null && lastDay.getTime() > day.getTime();
 
   if (!time?.trim()) {
-    // No time at all: treat it as starting at midnight UTC, which at least
-    // puts it on the right day.
+    // No time at all: start at midnight UTC, which at least puts it on the
+    // right day. A multi-day entry runs to the end of its final day.
+    if (spansDays) return { start: day, end: new Date(lastDay!.getTime() + DAY_MS - 1) };
     return { start: day, end: new Date(day.getTime() + defaultDurationMinutes * MINUTE_MS) };
   }
 
@@ -74,6 +83,14 @@ export function parseEventWindow(
 
   if (parts.length > 1 && endClock === null) {
     throw new EventParseError(`Could not read the end time from ${JSON.stringify(time)}`);
+  }
+
+  // A multi-day entry runs from the first day's start to the last day's end.
+  // Discord can only show one continuous block, so a daily recurring window
+  // becomes the whole span rather than the first day alone.
+  if (spansDays) {
+    const closing = endClock ?? startClock + defaultDurationMinutes * MINUTE_MS;
+    return { start, end: new Date(lastDay!.getTime() + closing) };
   }
 
   if (endClock === null) {
@@ -165,6 +182,7 @@ export function parseEvent(raw: unknown, defaultDurationMinutes = 60): ProjectEv
     date,
     typeof record.time === "string" ? record.time : null,
     defaultDurationMinutes,
+    typeof record.endDate === "string" ? record.endDate : null,
   );
 
   return {

@@ -82,6 +82,48 @@ describe("parseEventWindow", () => {
   });
 });
 
+describe("parseEventWindow: multi-day entries", () => {
+  it("runs from the first day's start to the last day's end", () => {
+    // A conference listing a daily window is one continuous block in Discord.
+    const window = parseEventWindow("2026-09-01", "09:00–17:00 UTC", 60, "2026-09-03");
+
+    assert.equal(iso(window.start), "2026-09-01T09:00:00.000Z");
+    assert.equal(iso(window.end), "2026-09-03T17:00:00.000Z");
+  });
+
+  it("covers whole days when no time is given", () => {
+    const window = parseEventWindow("2026-09-01", null, 60, "2026-09-03");
+
+    assert.equal(iso(window.start), "2026-09-01T00:00:00.000Z");
+    assert.equal(window.end.toISOString().slice(0, 10), "2026-09-03");
+    assert.ok(window.end.getTime() > window.start.getTime());
+  });
+
+  it("uses the default duration on the final day when only a start is given", () => {
+    const window = parseEventWindow("2026-09-01", "09:00 UTC", 90, "2026-09-02");
+    assert.equal(iso(window.end), "2026-09-02T10:30:00.000Z");
+  });
+
+  it("treats an end date equal to the start date as a single day", () => {
+    const window = parseEventWindow("2026-09-01", "09:00–17:00 UTC", 60, "2026-09-01");
+    assert.equal(iso(window.end), "2026-09-01T17:00:00.000Z");
+  });
+
+  it("rejects an end date before the start date", () => {
+    assert.throws(
+      () => parseEventWindow("2026-09-03", "09:00 UTC", 60, "2026-09-01"),
+      /is before/,
+    );
+  });
+
+  it("is unaffected by an absent or blank end date", () => {
+    for (const endDate of [null, undefined, "  "]) {
+      const window = parseEventWindow("2026-09-01", "09:00–17:00 UTC", 60, endDate);
+      assert.equal(iso(window.end), "2026-09-01T17:00:00.000Z");
+    }
+  });
+});
+
 describe("parseEvent", () => {
   const entry = {
     title: "Social Coworking and Office Hours: Vale and Text Linting",
@@ -107,6 +149,11 @@ describe("parseEvent", () => {
 
   it("falls back to title and date when there is no URL", () => {
     assert.equal(parseEvent({ ...entry, url: null }).key, `${entry.title}|${entry.date}`);
+  });
+
+  it("honours a multi-day entry's endDate", () => {
+    const event = parseEvent({ ...entry, date: "2026-09-01", endDate: "2026-09-03" });
+    assert.equal(iso(event.window.end).slice(0, 10), "2026-09-03");
   });
 
   it("requires a title and a date", () => {

@@ -82,6 +82,22 @@ export const configSchema = z.object({
 
   roles: z.record(z.string().min(1), roleDefinition).default({}),
 
+  showcase: z
+    .object({
+      /** Repository holding the adopters list, within `github.organization`. */
+      repository: repoName,
+      path: z.string().min(1).default("src/lib/data/adopters.json"),
+      /**
+       * The categories the site accepts. These must match what its own
+       * validator allows, or the generated pull request fails CI.
+       */
+      categories: z.array(z.string().min(1)).min(1),
+      /** Discord roles permitted to promote. Empty falls back to Manage Messages. */
+      allowed_roles: z.array(z.string().min(1)).default([]),
+      branch_prefix: z.string().min(1).default("showcase/"),
+    })
+    .optional(),
+
   events: z
     .object({
       /** Repository holding the event list, within `github.organization`. */
@@ -220,6 +236,13 @@ export interface ForgecordConfig {
     channels: { releases?: string; projectFeed?: string; status?: string };
   };
   roles: RoleConfig[];
+  showcase?: {
+    repository: string;
+    path: string;
+    categories: string[];
+    allowedRoles: string[];
+    branchPrefix: string;
+  };
   events?: { repository: string; path: string; defaultDurationMinutes: number };
   packages?: { repository: string; path: string; excludeOwners: string[] };
   gitbook?: { spaceId: string; siteUrl: string | null };
@@ -366,6 +389,16 @@ export function normalize(raw: RawConfig): ForgecordConfig {
   };
 
   if (raw.opencollective) config.openCollective = raw.opencollective;
+
+  if (raw.showcase) {
+    config.showcase = {
+      repository: raw.showcase.repository,
+      path: raw.showcase.path,
+      categories: raw.showcase.categories,
+      allowedRoles: raw.showcase.allowed_roles,
+      branchPrefix: raw.showcase.branch_prefix,
+    };
+  }
 
   if (raw.events) {
     config.events = {

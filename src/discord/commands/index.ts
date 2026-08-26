@@ -6,6 +6,7 @@ import { linkCommand, unlinkCommand } from "./link.js";
 import { packagesCommand } from "./packages.js";
 import { issuesCommand, projectCommand, releasesCommand, sponsorsCommand } from "./project.js";
 import { buildRecognizeCommand, buildUnrecognizeCommand } from "./recognize.js";
+import { showcaseCommand, showcaseModalHandler } from "./showcase.js";
 import type { Command, ModalHandler } from "./types.js";
 
 export type { Command, ModalHandler } from "./types.js";
@@ -38,11 +39,12 @@ export function buildCommands(ctx: BotContext): Command[] {
   }
 
   commands.push(escalateCommand);
+  if (ctx.config.showcase) commands.push(showcaseCommand);
 
   return commands;
 }
 
 /** Modals arrive as their own interaction, so they are registered separately. */
 export function buildModalHandlers(): ModalHandler[] {
-  return [escalateModalHandler];
+  return [escalateModalHandler, showcaseModalHandler];
 }
