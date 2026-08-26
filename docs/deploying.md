@@ -35,11 +35,17 @@ megabytes of memory. The smallest tier of almost anything is enough.
 
 ### A small VPS — cheapest, most control
 
-A €4/month box from Hetzner, DigitalOcean, or similar, running the process
-under systemd with Caddy in front for TLS. Persistent disk is just the disk.
-Nothing surprises you later.
+A small box from Hetzner, DigitalOcean, or similar, running the process under
+systemd with Caddy in front for TLS. Persistent disk is just the disk. Nothing
+surprises you later.
 
 Best when you already run a server, or you want the lowest bill.
+
+On DigitalOcean, the **$6/month Basic Droplet** (1 GiB, 25 GiB SSD) is the one
+to take. The $4 tier has 512 MiB, which runs Forgecord fine but is tight for
+building it — `npm ci` plus a TypeScript compile plus a `better-sqlite3` native
+build can exhaust it. If you want the $4 tier anyway, either add a swap file or
+build the image elsewhere and ship the artifact.
 
 ### Fly.io — good fit, minimal operations
 
@@ -155,6 +161,20 @@ around: Forgecord is a daemon, not a web app.
 **Anything with an ephemeral filesystem and no volume**, including Heroku-style
 dynos, unless you attach real storage. You will lose every account link on each
 deploy.
+
+**DigitalOcean App Platform specifically**, which is worth naming because it
+looks like it should work. It happily runs a long-lived worker, so the gateway
+connection is not the problem — the filesystem is. DigitalOcean's own
+documentation is blunt about it: *"Data in the host instance's local filesystem
+is permanently lost after deployments and other container replacements."* There
+are no attachable volumes. SQLite would be wiped on every deploy, taking every
+account link with it, and the failure is silent — the bot comes back up
+perfectly happy and simply does not know anybody any more.
+
+Running there would mean a PostgreSQL implementation of the `Store` interface
+plus a Managed Database. The interface was designed to allow exactly that, but
+only SQLite is implemented today, and a managed Postgres costs more per month
+than the Droplet that would not have needed one. Take the Droplet.
 
 ## Before you start
 
