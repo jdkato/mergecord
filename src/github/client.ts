@@ -1,0 +1,268 @@
+import { graphql } from "@octokit/graphql";
+import { Octokit } from "@octokit/rest";
+
+import type { ForgecordConfig } from "../config/schema.js";
+import { logger } from "../util/logger.js";
+
+export interface ReleaseSummary {
+  id: number;
+  repository: string;
+  tagName: string;
+  name: string | null;
+  body: string | null;
+  htmlUrl: string;
+  prerelease: boolean;
+  draft: boolean;
+  publishedAt: Date | null;
+  author: { login: string; avatarUrl: string } | null;
+}
+
+export interface IssueSummary {
+  repository: string;
+  number: number;
+  title: string;
+  htmlUrl: string;
+  labels: string[];
+  createdAt: Date;
+  comments: number;
+}
+
+export interface MergedPullRequest {
+  repository: string;
+  number: number;
+  title: string;
+  htmlUrl: string;
+  mergedAt: Date;
+  author: { id: number; login: string } | null;
+}
+
+export interface RepositoryStats {
+  repository: string;
+  openIssues: number;
+  openPullRequests: number;
+  stars: number;
+}
+
+const USER_AGENT = "forgecord";
+
+/**
+ * Wraps the GitHub REST and GraphQL APIs with the multi-repository behaviour
+ * the bot needs: every read fans out across the configured repositories and
+ * aggregates into a single project-level view.
+ */
+export class GitHubClient {
+  private readonly rest: Octokit;
+  private readonly gql: typeof graphql;
+  private readonly org: string;
+  private readonly repos: string[];
+  private readonly log = logger.child({ component: "github" });
+
+  constructor(token: string, config: Pick<ForgecordConfig, "github">) {
+    this.rest = new Octokit({ auth: token, userAgent: USER_AGENT });
+    this.gql = graphql.defaults({ headers: { authorization: `token ${token}`, "user-agent": USER_AGENT } });
+    this.org = config.github.organization;
+    this.repos = config.github.repositories;
+  }
+
+  get repositories(): string[] {
+    return [...this.repos];
+  }
+
+  get organization(): string {
+    return this.org;
+  }
+
+  /**
+   * Runs a per-repository read across every configured repository. A failure
+   * in one repository is logged and skipped rather than failing the whole
+   * aggregate, so one misconfigured repo cannot silence the others.
+   */
+  private async fanOut<T>(label: string, fn: (repo: string) => Promise<T[]>): Promise<T[]> {
+    const settled = await Promise.allSettled(this.repos.map((repo) => fn(repo)));
+    const results: T[] = [];
+
+    settled.forEach((outcome, index) => {
+      if (outcome.status === "fulfilled") {
+        results.push(...outcome.value);
+      } else {
+        this.log.warn(`${label} failed for one repository`, {
+          repository: this.repos[index],
+          error: outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason),
+        });
+      }
+    });
+
+    return results;
+  }
+
+  async getViewerLogin(): Promise<string> {
+    const { data } = await this.rest.users.getAuthenticated();
+    return data.login;
+  }
+
+  /** Most recent releases across every configured repository, newest first. */
+  async listRecentReleases(perRepo = 10): Promise<ReleaseSummary[]> {
+    const releases = await this.fanOut("Listing releases", async (repo) => {
+      const { data } = await this.rest.repos.listReleases({
+        owner: this.org,
+        repo,
+        per_page: perRepo,
+      });
+      return data.map((release) => toReleaseSummary(repo, release));
+    });
+
+    return releases.sort((a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0));
+  }
+
+  async getLatestRelease(repo: string): Promise<ReleaseSummary | null> {
+    try {
+      const { data } = await this.rest.repos.getLatestRelease({ owner: this.org, repo });
+      return toReleaseSummary(repo, data);
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
+  }
+
+  /** Open issues across every repository, optionally filtered by label. */
+  async listOpenIssues(options: { labels?: string[]; perRepo?: number } = {}): Promise<IssueSummary[]> {
+    const issues = await this.fanOut("Listing issues", async (repo) => {
+      const { data } = await this.rest.issues.listForRepo({
+        owner: this.org,
+        repo,
+        state: "open",
+        per_page: options.perRepo ?? 20,
+        sort: "updated",
+        direction: "desc",
+        ...(options.labels?.length ? { labels: options.labels.join(",") } : {}),
+      });
+
+      return data
+        // The issues endpoint also returns pull requests; the bot wants issues.
+        .filter((issue) => !issue.pull_request)
+        .map((issue) => ({
+          repository: repo,
+          number: issue.number,
+          title: issue.title,
+          htmlUrl: issue.html_url,
+          labels: issue.labels.map((label) => (typeof label === "string" ? label : (label.name ?? ""))),
+          createdAt: new Date(issue.created_at),
+          comments: issue.comments,
+        }));
+    });
+
+    return issues.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  /**
+   * Merged pull requests across every repository, newest first. Used by the
+   * reconciler to rebuild contribution counts from the source of truth.
+   */
+  async listMergedPullRequests(options: { since?: Date; perRepo?: number } = {}): Promise<MergedPullRequest[]> {
+    const perRepo = options.perRepo ?? 100;
+
+    return this.fanOut("Listing merged pull requests", async (repo) => {
+      const merged: MergedPullRequest[] = [];
+
+      for await (const { data } of this.rest.paginate.iterator(this.rest.pulls.list, {
+        owner: this.org,
+        repo,
+        state: "closed",
+        sort: "updated",
+        direction: "desc",
+        per_page: 100,
+      })) {
+        for (const pr of data) {
+          if (!pr.merged_at) continue;
+          const mergedAt = new Date(pr.merged_at);
+          if (options.since && mergedAt < options.since) continue;
+
+          merged.push({
+            repository: repo,
+            number: pr.number,
+            title: pr.title,
+            htmlUrl: pr.html_url,
+            mergedAt,
+            author: pr.user ? { id: pr.user.id, login: pr.user.login } : null,
+          });
+        }
+
+        if (merged.length >= perRepo) break;
+        // `sort: updated` is not merge order, so an early exit on `since` would
+        // be wrong; the loop stops on the page budget instead.
+      }
+
+      return merged;
+    });
+  }
+
+  async getRepositoryStats(): Promise<RepositoryStats[]> {
+    return this.fanOut("Fetching repository stats", async (repo) => {
+      const { data } = await this.rest.repos.get({ owner: this.org, repo });
+      const { data: pulls } = await this.rest.pulls.list({
+        owner: this.org,
+        repo,
+        state: "open",
+        per_page: 1,
+      });
+
+      return [
+        {
+          repository: repo,
+          // GitHub's `open_issues_count` includes pull requests, so subtract them.
+          openIssues: Math.max(0, data.open_issues_count - pulls.length),
+          openPullRequests: pulls.length,
+          stars: data.stargazers_count,
+        },
+      ];
+    });
+  }
+
+  /** Exchanges a GitHub user ID for its current login, or null if unknown. */
+  async getUserById(id: number): Promise<{ id: number; login: string } | null> {
+    try {
+      const { data } = await this.rest.request("GET /user/{account_id}", { account_id: id });
+      return { id: Number(data.id), login: data.login };
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
+  }
+
+  /** Raw GraphQL access, used by the Sponsors integration. */
+  async graphqlQuery<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+    return this.gql<T>(query, variables);
+  }
+}
+
+function toReleaseSummary(
+  repository: string,
+  release: {
+    id: number;
+    tag_name: string;
+    name?: string | null;
+    body?: string | null;
+    html_url: string;
+    prerelease: boolean;
+    draft: boolean;
+    published_at?: string | null;
+    author?: { login: string; avatar_url: string } | null;
+  },
+): ReleaseSummary {
+  return {
+    id: release.id,
+    repository,
+    tagName: release.tag_name,
+    name: release.name ?? null,
+    body: release.body ?? null,
+    htmlUrl: release.html_url,
+    prerelease: release.prerelease,
+    draft: release.draft,
+    publishedAt: release.published_at ? new Date(release.published_at) : null,
+    author: release.author ? { login: release.author.login, avatarUrl: release.author.avatar_url } : null,
+  };
+}
+
+function isNotFound(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "status" in error && error.status === 404;
+}

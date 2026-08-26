@@ -1,1 +1,247 @@
-# OSSBot
+# Forgecord
+
+**GitHub-native community management for open-source Discord servers.**
+
+Forgecord connects a Discord server to the places an open-source project
+actually lives — GitHub, GitHub Sponsors, and Open Collective — so that
+contribution and support are recognized in Discord automatically.
+
+It is not a general-purpose moderation or notification bot. It exists to make
+Discord a useful interface to the project itself.
+
+## What it does
+
+- **Links Discord accounts to GitHub accounts** through GitHub OAuth, storing
+  immutable platform IDs rather than usernames.
+- **Grants a `Contributor` role automatically** once someone has a merged pull
+  request in any configured repository.
+- **Grants sponsor roles** from GitHub Sponsors and Open Collective, treating
+  both as the same underlying idea of support.
+- **Announces releases** from every configured repository into one channel,
+  with a discussion thread per release.
+- **Celebrates first contributions and milestones** without turning the project
+  into a leaderboard.
+- **Answers questions about the project** from Discord: `/contributor`,
+  `/project`, `/releases`, `/issues`, `/sponsors`.
+- **Reconciles everything periodically**, so a missed webhook repairs itself.
+
+Multi-repository projects are the default assumption. A contributor who opens
+pull requests against a core tool, its language server, and its GitHub Action
+has one unified profile.
+
+## Commands
+
+| Command | Who can run it | What it does |
+| --- | --- | --- |
+| `/link github` | anyone | Connect a GitHub account (reply is private) |
+| `/unlink github` | anyone | Disconnect it again |
+| `/contributor [user]` | anyone | Contribution profile across all repositories |
+| `/project` | anyone | Open issues, open PRs, contributors, sponsors |
+| `/releases [repository]` | anyone | Recent releases |
+| `/issues [label]` | anyone | Open issues, filterable by label |
+| `/sponsors` | anyone | Who is supporting the project |
+| `/help` | anyone | Command overview |
+| `/recognize` | Manage Roles | Grant a role for work GitHub cannot measure |
+| `/unrecognize` | Manage Roles | Withdraw a manual grant |
+
+## Setup
+
+### 1. Install
+
+```bash
+npm install
+npm run build
+```
+
+Requires Node.js 22 or newer.
+
+### 2. Create the Discord application
+
+Create an application and bot at
+<https://discord.com/developers/applications>, then invite it with these
+scopes and permissions:
+
+- Scopes: `bot`, `applications.commands`
+- Permissions: Manage Roles, Send Messages, Embed Links, Create Public Threads,
+  Manage Threads
+
+No privileged intents are needed — Forgecord never reads message content.
+
+**Move the bot's role above every role it manages** in Server Settings → Roles.
+Discord refuses role changes above the bot's own position. Forgecord reports
+any role it cannot manage at startup rather than failing quietly later.
+
+### 3. Configure
+
+```bash
+cp config/forgecord.example.yml config/forgecord.yml
+cp .env.example .env
+```
+
+Edit both. `config/forgecord.yml` is meant to be committed; `.env` is not.
+
+Create the Discord roles named in your config before starting the bot.
+
+### 4. Register slash commands
+
+```bash
+npm run register-commands
+```
+
+Commands are registered to the configured guild, so they appear immediately.
+Re-run this whenever role definitions change, since `/recognize` builds its
+choices from your config.
+
+### 5. Run
+
+```bash
+npm start
+```
+
+### 6. Add the GitHub webhook (optional but recommended)
+
+Point a webhook at `https://your-host/webhooks/github` with content type
+`application/json` and the secret from `GITHUB_WEBHOOK_SECRET`. Subscribe to
+**Releases**, **Pull requests**, and **Sponsorships**.
+
+Without webhooks the bot still works — reconciliation catches everything on its
+next sweep — but updates are delayed rather than immediate.
+
+## Configuration
+
+Roles are defined as a map from your own key to how the role is earned:
+
+```yaml
+roles:
+  contributor:
+    name: Contributor
+    github:
+      merged_pr: true
+
+  sponsor:
+    name: Sponsor
+    github_sponsors: true
+    open_collective: true
+
+  gold_sponsor:
+    name: Gold Sponsor
+    github_sponsors: true
+    open_collective: true
+    minimum_monthly: 100
+
+  package_author:
+    name: Package Author
+    manual: true
+```
+
+There are three kinds of criteria:
+
+- **`github.merged_pr`** — earned by contribution. Permanent by default.
+- **`github_sponsors` / `open_collective`** — earned by active recurring
+  support. Revoked when support lapses. `minimum_monthly` sets a tier
+  threshold in whole currency units.
+- **`manual: true`** — maintainer-assigned only. Reconciliation never adds or
+  removes these on its own.
+
+Roles are independent rather than hierarchical, so someone can be a
+`Contributor` and a `Sponsor` at once.
+
+Any string in the config may reference an environment variable as `${VAR}` or
+`${VAR:-default}`. References inside YAML comments are left alone.
+
+## Design notes
+
+A few decisions are worth stating explicitly, because they are the kind of
+thing that is hard to change later.
+
+**Support is summed across providers, not maxed.** Someone giving $50/month on
+GitHub Sponsors and $50/month on Open Collective reaches a $100 tier. Taking
+the highest single sponsorship instead would quietly penalize people for
+splitting their support across platforms, which contradicts the goal of making
+recognition independent of where somebody gave.
+
+**Permanent roles are never removed.** Contribution history does not stop being
+true, so once `Contributor` is granted, reconciliation leaves it alone. Sponsor
+roles are revocable because they describe a present state rather than a past
+one.
+
+**Manual roles are never touched in either direction.** They exist for
+documentation, triage, design, testing, and community work — contributions
+GitHub cannot count. Automation has no basis on which to judge them, so it does
+not try.
+
+**A provider outage never revokes roles.** Each sync replaces one provider's
+state wholesale, which is what makes a missed cancellation self-correcting. If
+the provider API fails, the replace is skipped entirely rather than applied with
+partial data, so an outage cannot look like everybody cancelling at once.
+
+**Webhook deliveries are refused when unverified.** Without
+`GITHUB_WEBHOOK_SECRET` set, anyone could forge project events, so the endpoint
+returns 503 rather than trusting them.
+
+**The first run seeds silently.** A project adopting Forgecord does not want
+several years of release history replayed into its channel, so the first
+release poll on a fresh database records what exists without announcing it.
+
+## Privacy
+
+- Sponsorship amounts are never displayed. They are stored only because tier
+  thresholds have to be evaluated, and `/sponsors` shows who supports the
+  project, never how much.
+- Email addresses are never requested or stored. Open Collective backers are
+  matched through the GitHub profile they have already made public.
+- OAuth requests only `read:user`. The resulting token identifies the user once
+  and is then discarded — the bot stores a GitHub user ID, never a token.
+- Link URLs are delivered as ephemeral replies, since the URL authorizes a link
+  to the person who invoked it.
+
+## Data storage
+
+SQLite by default, which is enough for the volumes involved. Everything goes
+through a `Store` interface, so a PostgreSQL implementation can be added for
+larger deployments without touching the rest of the bot.
+
+Platform IDs are stored rather than usernames wherever possible, because
+usernames change and IDs do not. Logins are cached alongside them for display.
+
+## Development
+
+```bash
+npm run dev         # watch mode
+npm test            # node:test
+npm run typecheck   # tsc --noEmit
+npm run build       # compile to dist/
+```
+
+The test suite covers the logic worth protecting — config validation, role
+decisions, sponsorship aggregation, webhook verification and parsing, store
+semantics, and the HTTP surface — without needing a Discord connection or
+network access.
+
+## Project layout
+
+```
+src/
+├── config/          YAML loading, validation, and normalization
+├── contributors/    Contribution tracking and profiles
+├── discord/         Client, role decisions, embeds, commands
+├── github/          REST and GraphQL clients, webhooks, event handling
+├── http/            OAuth callback and webhook endpoint
+├── identity/        GitHub OAuth account linking
+├── jobs/            Reconciliation and scheduling
+├── opencollective/  Open Collective member data
+├── releases/        Release announcements
+├── sponsors/        Provider-neutral sponsorship
+├── store/           Store interface and SQLite implementation
+└── util/            Logging and duration parsing
+```
+
+## Status
+
+The MVP is implemented: account linking, multi-repository configuration,
+automatic contributor roles, sponsor roles from both providers, release
+notifications, contributor profiles, and periodic reconciliation.
+
+Not yet built: the persistent project dashboard, the curated project feed
+beyond first-contribution and milestone posts, showcase promotion,
+Discord-to-GitHub issue escalation, and office hours automation.

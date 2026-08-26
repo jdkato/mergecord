@@ -1,0 +1,155 @@
+import { milestoneReached, recordMergedPullRequest } from "../contributors/service.js";
+import { fetchMember, resolveChannel, type BotContext } from "../discord/context.js";
+import { firstContributionEmbed, milestoneEmbed } from "../discord/embeds.js";
+import { announceRelease } from "../releases/service.js";
+import { reconcileMember } from "../jobs/reconcile.js";
+import { logger } from "../util/logger.js";
+import { isSponsorshipEnding, type WebhookEvent } from "./webhooks.js";
+
+/**
+ * Turns a verified webhook delivery into bot behaviour.
+ *
+ * Everything here is also reachable through reconciliation, so a delivery that
+ * is missed or fails is corrected on the next sweep rather than lost.
+ */
+
+const log = logger.child({ component: "events" });
+
+export async function handleEvent(ctx: BotContext, event: WebhookEvent): Promise<void> {
+  switch (event.kind) {
+    case "release":
+      return handleRelease(ctx, event.repository, event.releaseId);
+    case "pull_request_merged":
+      return handleMergedPullRequest(ctx, event);
+    case "sponsorship":
+      return handleSponsorship(ctx, event);
+  }
+}
+
+async function handleRelease(ctx: BotContext, repository: string, releaseId: number): Promise<void> {
+  // Claim first: a duplicate delivery must not produce a duplicate post. If
+  // anything below fails, the claim is released so the poller can retry.
+  if (!(await ctx.store.markReleaseAnnounced(repository, releaseId))) {
+    log.debug("Release already announced", { repository, releaseId });
+    return;
+  }
+
+  try {
+    const releases = await ctx.github.listRecentReleases(10);
+    const release = releases.find(
+      (candidate) => candidate.repository === repository && candidate.id === releaseId,
+    );
+
+    if (!release) {
+      log.warn("Release webhook referenced a release that could not be read back", {
+        repository,
+        releaseId,
+      });
+      await ctx.store.unmarkReleaseAnnounced(repository, releaseId);
+      return;
+    }
+
+    if (!(await announceRelease(ctx, release))) {
+      await ctx.store.unmarkReleaseAnnounced(repository, releaseId);
+    }
+  } catch (error) {
+    await ctx.store.unmarkReleaseAnnounced(repository, releaseId);
+    throw error;
+  }
+}
+
+async function handleMergedPullRequest(
+  ctx: BotContext,
+  event: Extract<WebhookEvent, { kind: "pull_request_merged" }>,
+): Promise<void> {
+  if (!event.author) return;
+
+  // GitHub redelivers on failure, and a redelivery must not count the same
+  // pull request twice.
+  if (!(await ctx.store.markPullRequestRecorded(event.repository, event.number))) {
+    log.debug("Merged pull request already counted", {
+      repository: event.repository,
+      number: event.number,
+    });
+    return;
+  }
+
+  const { total, isFirstContribution } = await recordMergedPullRequest(ctx.store, {
+    repository: event.repository,
+    mergedAt: event.mergedAt,
+    author: event.author,
+  });
+
+  const link = await ctx.store.getLinkByGithubId(event.author.id);
+
+  // Roles first, so the announcement and the role land together.
+  if (link) {
+    try {
+      await reconcileMember(ctx, link.discordUserId);
+    } catch (error) {
+      log.warn("Could not reconcile roles after a merged pull request", {
+        discordUserId: link.discordUserId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  const member = link ? await fetchMember(ctx, link.discordUserId) : null;
+  const contributor = { login: event.author.login, mention: member ? member.toString() : null };
+
+  if (isFirstContribution) {
+    // Claim the first-contribution milestone so a redelivery cannot announce twice.
+    if (await ctx.store.markMilestoneAnnounced(event.author.id, 1)) {
+      await postToFeed(ctx, firstContributionEmbed(ctx.config, contributor, event));
+    }
+    return;
+  }
+
+  const milestone = milestoneReached(total);
+  if (milestone && milestone > 1 && (await ctx.store.markMilestoneAnnounced(event.author.id, milestone))) {
+    await postToFeed(ctx, milestoneEmbed(ctx.config, contributor, milestone));
+  }
+}
+
+async function handleSponsorship(
+  ctx: BotContext,
+  event: Extract<WebhookEvent, { kind: "sponsorship" }>,
+): Promise<void> {
+  const ending = isSponsorshipEnding(event.action);
+
+  await ctx.store.upsertSponsorship({
+    provider: "github_sponsors",
+    providerAccountId: event.accountId,
+    githubLogin: event.login,
+    monthlyAmountCents: event.monthlyAmountCents,
+    // A one-time payment carries no recurring status to grant a role from.
+    active: !ending && !event.isOneTime,
+  });
+
+  if (!event.login) return;
+
+  const link = await ctx.store.getLinkByGithubLogin(event.login);
+  if (!link) {
+    log.debug("Sponsorship changed for an unlinked GitHub account", { action: event.action });
+    return;
+  }
+
+  await reconcileMember(ctx, link.discordUserId);
+}
+
+/**
+ * Posts to the project feed, falling back to the releases channel. The feed is
+ * deliberately curated: only events worth interrupting people for reach it.
+ */
+async function postToFeed(ctx: BotContext, embed: { toJSON(): unknown }): Promise<void> {
+  const channel =
+    (await resolveChannel(ctx, ctx.config.discord.channels.projectFeed)) ??
+    (await resolveChannel(ctx, ctx.config.discord.channels.releases));
+
+  if (!channel || !("send" in channel) || typeof channel.send !== "function") {
+    log.warn("No project feed or releases channel available; skipping announcement");
+    return;
+  }
+
+  await channel.send({ embeds: [embed as never] });
+}

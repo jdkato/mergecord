@@ -1,0 +1,115 @@
+import { ChannelType, type TextBasedChannel } from "discord.js";
+
+import { resolveChannel, type BotContext } from "../discord/context.js";
+import { releaseEmbed } from "../discord/embeds.js";
+import type { ReleaseSummary } from "../github/client.js";
+import { logger } from "../util/logger.js";
+
+/**
+ * Release announcements.
+ *
+ * Every configured repository flows into one channel, so a project with a core
+ * tool plus a language server, an action, and assorted plugins does not need a
+ * separate Discord integration per repository.
+ */
+
+const log = logger.child({ component: "releases" });
+
+/** Discord thread names are capped well below embed titles. */
+const THREAD_NAME_LIMIT = 100;
+
+export async function announceRelease(ctx: BotContext, release: ReleaseSummary): Promise<boolean> {
+  const channel = await resolveChannel(ctx, ctx.config.discord.channels.releases);
+
+  if (!channel) {
+    log.warn("No releases channel configured or found; skipping announcement", {
+      configured: ctx.config.discord.channels.releases ?? "(unset)",
+      repository: release.repository,
+    });
+    return false;
+  }
+
+  if (!("send" in channel) || typeof channel.send !== "function") return false;
+
+  const message = await channel.send({ embeds: [releaseEmbed(ctx.config, release)] });
+
+  // A thread keeps release discussion attached to the release instead of
+  // scattering it through the channel.
+  await createDiscussionThread(channel, message, release);
+
+  log.info("Announced release", { repository: release.repository, tag: release.tagName });
+  return true;
+}
+
+async function createDiscussionThread(
+  channel: TextBasedChannel,
+  message: { startThread(options: { name: string; autoArchiveDuration: number }): Promise<unknown> },
+  release: ReleaseSummary,
+): Promise<void> {
+  // Threads only exist on text and announcement channels.
+  if (channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildAnnouncement) return;
+
+  const name = `${release.repository} ${release.tagName}`.slice(0, THREAD_NAME_LIMIT);
+
+  try {
+    await message.startThread({ name, autoArchiveDuration: 4320 });
+  } catch (error) {
+    // Missing Create Public Threads permission should not lose the release
+    // message that was already posted.
+    log.warn("Could not create a discussion thread for the release", {
+      repository: release.repository,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/**
+ * Announces any release that has not been announced yet.
+ *
+ * The first run on a fresh database seeds silently: a project adopting the bot
+ * should not have several years of releases replayed into its channel.
+ */
+export async function pollReleases(ctx: BotContext): Promise<{ announced: number; seeded: number }> {
+  const seeding = !(await ctx.store.hasAnnouncedReleases());
+  const releases = await ctx.github.listRecentReleases(seeding ? 100 : 5);
+
+  const result = { announced: 0, seeded: 0 };
+
+  // Oldest first, so a burst of releases arrives in the order they happened.
+  const ordered = [...releases]
+    .filter((release) => !release.draft)
+    .sort((a, b) => (a.publishedAt?.getTime() ?? 0) - (b.publishedAt?.getTime() ?? 0));
+
+  for (const release of ordered) {
+    const claimed = await ctx.store.markReleaseAnnounced(release.repository, release.id);
+    if (!claimed) continue;
+
+    if (seeding) {
+      result.seeded += 1;
+      continue;
+    }
+
+    try {
+      if (await announceRelease(ctx, release)) {
+        result.announced += 1;
+      } else {
+        // Nowhere to post it yet. Release the claim so a later poll retries
+        // once a channel is configured.
+        await ctx.store.unmarkReleaseAnnounced(release.repository, release.id);
+      }
+    } catch (error) {
+      log.error("Could not announce release", {
+        repository: release.repository,
+        tag: release.tagName,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      await ctx.store.unmarkReleaseAnnounced(release.repository, release.id);
+    }
+  }
+
+  if (result.seeded > 0) {
+    log.info("Seeded existing releases without announcing them", { count: result.seeded });
+  }
+
+  return result;
+}

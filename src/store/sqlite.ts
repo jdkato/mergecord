@@ -1,0 +1,431 @@
+import BetterSqlite3, { type Database } from "better-sqlite3";
+
+import type { SponsorProvider } from "../config/schema.js";
+import { migrate } from "./migrations.js";
+import type {
+  ContributionRecord,
+  IdentityLink,
+  ManualGrant,
+  OAuthState,
+  SponsorshipRecord,
+  Store,
+} from "./types.js";
+
+/** Dates cross the SQLite boundary as epoch milliseconds. */
+const toEpoch = (date: Date): number => date.getTime();
+const fromEpoch = (value: number): Date => new Date(value);
+const fromNullableEpoch = (value: number | null): Date | null =>
+  value === null ? null : new Date(value);
+
+interface IdentityRow {
+  discord_user_id: string;
+  github_user_id: number;
+  github_login: string;
+  linked_at: number;
+}
+
+interface SponsorshipRow {
+  provider: string;
+  provider_account_id: string;
+  github_login: string | null;
+  monthly_amount_cents: number;
+  active: number;
+  updated_at: number;
+}
+
+interface ContributionRow {
+  github_user_id: number;
+  repository: string;
+  github_login: string;
+  merged_pr_count: number;
+  first_contribution_at: number | null;
+}
+
+interface ManualGrantRow {
+  discord_user_id: string;
+  role_key: string;
+  granted_by: string;
+  reason: string | null;
+  granted_at: number;
+}
+
+interface OAuthStateRow {
+  state: string;
+  discord_user_id: string;
+  created_at: number;
+  expires_at: number;
+}
+
+function toIdentityLink(row: IdentityRow): IdentityLink {
+  return {
+    discordUserId: row.discord_user_id,
+    githubUserId: row.github_user_id,
+    githubLogin: row.github_login,
+    linkedAt: fromEpoch(row.linked_at),
+  };
+}
+
+function toSponsorship(row: SponsorshipRow): SponsorshipRecord {
+  return {
+    provider: row.provider as SponsorProvider,
+    providerAccountId: row.provider_account_id,
+    githubLogin: row.github_login,
+    monthlyAmountCents: row.monthly_amount_cents,
+    active: row.active === 1,
+    updatedAt: fromEpoch(row.updated_at),
+  };
+}
+
+function toContribution(row: ContributionRow): ContributionRecord {
+  return {
+    githubUserId: row.github_user_id,
+    githubLogin: row.github_login,
+    repository: row.repository,
+    mergedPrCount: row.merged_pr_count,
+    firstContributionAt: fromNullableEpoch(row.first_contribution_at),
+  };
+}
+
+export class SqliteStore implements Store {
+  private readonly db: Database;
+
+  private constructor(db: Database) {
+    this.db = db;
+  }
+
+  static open(path: string): SqliteStore {
+    const db = new BetterSqlite3(path);
+    db.pragma("journal_mode = WAL");
+    db.pragma("foreign_keys = ON");
+    migrate(db);
+    return new SqliteStore(db);
+  }
+
+  /* Identity ------------------------------------------------------------- */
+
+  async linkIdentity(link: Omit<IdentityLink, "linkedAt">): Promise<void> {
+    // A GitHub account may only be claimed by one Discord account, and vice
+    // versa. Re-linking the same pair refreshes the cached login.
+    this.db.transaction(() => {
+      this.db
+        .prepare("DELETE FROM identity_links WHERE github_user_id = ? AND discord_user_id != ?")
+        .run(link.githubUserId, link.discordUserId);
+      this.db
+        .prepare(
+          `INSERT INTO identity_links (discord_user_id, github_user_id, github_login, linked_at)
+           VALUES (@discordUserId, @githubUserId, @githubLogin, @linkedAt)
+           ON CONFLICT (discord_user_id) DO UPDATE SET
+             github_user_id = excluded.github_user_id,
+             github_login   = excluded.github_login,
+             linked_at      = excluded.linked_at`,
+        )
+        .run({ ...link, linkedAt: toEpoch(new Date()) });
+    })();
+  }
+
+  async getLinkByDiscordId(discordUserId: string): Promise<IdentityLink | null> {
+    const row = this.db
+      .prepare("SELECT * FROM identity_links WHERE discord_user_id = ?")
+      .get(discordUserId) as IdentityRow | undefined;
+    return row ? toIdentityLink(row) : null;
+  }
+
+  async getLinkByGithubId(githubUserId: number): Promise<IdentityLink | null> {
+    const row = this.db
+      .prepare("SELECT * FROM identity_links WHERE github_user_id = ?")
+      .get(githubUserId) as IdentityRow | undefined;
+    return row ? toIdentityLink(row) : null;
+  }
+
+  async getLinkByGithubLogin(login: string): Promise<IdentityLink | null> {
+    const row = this.db
+      .prepare("SELECT * FROM identity_links WHERE github_login = ? COLLATE NOCASE")
+      .get(login) as IdentityRow | undefined;
+    return row ? toIdentityLink(row) : null;
+  }
+
+  async unlinkDiscordUser(discordUserId: string): Promise<boolean> {
+    const result = this.db
+      .prepare("DELETE FROM identity_links WHERE discord_user_id = ?")
+      .run(discordUserId);
+    return result.changes > 0;
+  }
+
+  async listLinks(): Promise<IdentityLink[]> {
+    const rows = this.db.prepare("SELECT * FROM identity_links").all() as IdentityRow[];
+    return rows.map(toIdentityLink);
+  }
+
+  /* Sponsorship ---------------------------------------------------------- */
+
+  async replaceSponsorships(
+    provider: SponsorProvider,
+    records: Omit<SponsorshipRecord, "updatedAt">[],
+  ): Promise<void> {
+    const now = toEpoch(new Date());
+    const upsert = this.db.prepare(
+      `INSERT INTO sponsorships
+         (provider, provider_account_id, github_login, monthly_amount_cents, active, updated_at)
+       VALUES (@provider, @providerAccountId, @githubLogin, @monthlyAmountCents, @active, @updatedAt)
+       ON CONFLICT (provider, provider_account_id) DO UPDATE SET
+         github_login         = excluded.github_login,
+         monthly_amount_cents = excluded.monthly_amount_cents,
+         active               = excluded.active,
+         updated_at           = excluded.updated_at`,
+    );
+
+    this.db.transaction(() => {
+      // Anything not present in this snapshot is no longer sponsoring. Marking
+      // rather than deleting preserves the fact that they once did.
+      this.db
+        .prepare("UPDATE sponsorships SET active = 0, updated_at = ? WHERE provider = ?")
+        .run(now, provider);
+
+      for (const record of records) {
+        upsert.run({
+          provider,
+          providerAccountId: record.providerAccountId,
+          githubLogin: record.githubLogin,
+          monthlyAmountCents: record.monthlyAmountCents,
+          active: record.active ? 1 : 0,
+          updatedAt: now,
+        });
+      }
+    })();
+  }
+
+  async upsertSponsorship(record: Omit<SponsorshipRecord, "updatedAt">): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO sponsorships
+           (provider, provider_account_id, github_login, monthly_amount_cents, active, updated_at)
+         VALUES (@provider, @providerAccountId, @githubLogin, @monthlyAmountCents, @active, @updatedAt)
+         ON CONFLICT (provider, provider_account_id) DO UPDATE SET
+           github_login         = excluded.github_login,
+           monthly_amount_cents = excluded.monthly_amount_cents,
+           active               = excluded.active,
+           updated_at           = excluded.updated_at`,
+      )
+      .run({
+        provider: record.provider,
+        providerAccountId: record.providerAccountId,
+        githubLogin: record.githubLogin,
+        monthlyAmountCents: record.monthlyAmountCents,
+        active: record.active ? 1 : 0,
+        updatedAt: toEpoch(new Date()),
+      });
+  }
+
+  async listActiveSponsorships(): Promise<SponsorshipRecord[]> {
+    const rows = this.db
+      .prepare("SELECT * FROM sponsorships WHERE active = 1")
+      .all() as SponsorshipRow[];
+    return rows.map(toSponsorship);
+  }
+
+  async countActiveSponsors(): Promise<number> {
+    // Someone sponsoring through both providers is one supporter, not two.
+    const row = this.db
+      .prepare(
+        `SELECT COUNT(*) AS count FROM (
+           SELECT COALESCE(LOWER(github_login), provider || ':' || provider_account_id) AS identity
+           FROM sponsorships WHERE active = 1
+           GROUP BY identity
+         )`,
+      )
+      .get() as { count: number };
+    return row.count;
+  }
+
+  /* Contributions -------------------------------------------------------- */
+
+  async upsertContribution(record: ContributionRecord): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO contributions
+           (github_user_id, repository, github_login, merged_pr_count, first_contribution_at)
+         VALUES (@githubUserId, @repository, @githubLogin, @mergedPrCount, @firstContributionAt)
+         ON CONFLICT (github_user_id, repository) DO UPDATE SET
+           github_login    = excluded.github_login,
+           merged_pr_count = excluded.merged_pr_count,
+           -- Keep the earliest known first contribution.
+           first_contribution_at = MIN(
+             COALESCE(contributions.first_contribution_at, excluded.first_contribution_at),
+             COALESCE(excluded.first_contribution_at, contributions.first_contribution_at)
+           )`,
+      )
+      .run({
+        githubUserId: record.githubUserId,
+        repository: record.repository,
+        githubLogin: record.githubLogin,
+        mergedPrCount: record.mergedPrCount,
+        firstContributionAt: record.firstContributionAt ? toEpoch(record.firstContributionAt) : null,
+      });
+  }
+
+  async listContributions(githubUserId: number): Promise<ContributionRecord[]> {
+    const rows = this.db
+      .prepare(
+        "SELECT * FROM contributions WHERE github_user_id = ? ORDER BY merged_pr_count DESC, repository ASC",
+      )
+      .all(githubUserId) as ContributionRow[];
+    return rows.map(toContribution);
+  }
+
+  async countContributors(): Promise<number> {
+    const row = this.db
+      .prepare("SELECT COUNT(DISTINCT github_user_id) AS count FROM contributions WHERE merged_pr_count > 0")
+      .get() as { count: number };
+    return row.count;
+  }
+
+  /* Roles ---------------------------------------------------------------- */
+
+  async recordGrantedRole(discordUserId: string, roleKey: string): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO granted_roles (discord_user_id, role_key, granted_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT (discord_user_id, role_key) DO NOTHING`,
+      )
+      .run(discordUserId, roleKey, toEpoch(new Date()));
+  }
+
+  async removeGrantedRole(discordUserId: string, roleKey: string): Promise<void> {
+    this.db
+      .prepare("DELETE FROM granted_roles WHERE discord_user_id = ? AND role_key = ?")
+      .run(discordUserId, roleKey);
+  }
+
+  async listGrantedRoles(discordUserId: string): Promise<string[]> {
+    const rows = this.db
+      .prepare("SELECT role_key FROM granted_roles WHERE discord_user_id = ?")
+      .all(discordUserId) as { role_key: string }[];
+    return rows.map((row) => row.role_key);
+  }
+
+  async addManualGrant(grant: Omit<ManualGrant, "grantedAt">): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO manual_grants (discord_user_id, role_key, granted_by, reason, granted_at)
+         VALUES (@discordUserId, @roleKey, @grantedBy, @reason, @grantedAt)
+         ON CONFLICT (discord_user_id, role_key) DO UPDATE SET
+           granted_by = excluded.granted_by,
+           reason     = excluded.reason,
+           granted_at = excluded.granted_at`,
+      )
+      .run({ ...grant, grantedAt: toEpoch(new Date()) });
+  }
+
+  async removeManualGrant(discordUserId: string, roleKey: string): Promise<boolean> {
+    const result = this.db
+      .prepare("DELETE FROM manual_grants WHERE discord_user_id = ? AND role_key = ?")
+      .run(discordUserId, roleKey);
+    return result.changes > 0;
+  }
+
+  async listManualGrants(discordUserId: string): Promise<ManualGrant[]> {
+    const rows = this.db
+      .prepare("SELECT * FROM manual_grants WHERE discord_user_id = ?")
+      .all(discordUserId) as ManualGrantRow[];
+    return rows.map((row) => ({
+      discordUserId: row.discord_user_id,
+      roleKey: row.role_key,
+      grantedBy: row.granted_by,
+      reason: row.reason,
+      grantedAt: fromEpoch(row.granted_at),
+    }));
+  }
+
+  /* Announcements -------------------------------------------------------- */
+
+  /** Returns true when this call is the one that claimed the announcement. */
+  async markMilestoneAnnounced(githubUserId: number, milestone: number): Promise<boolean> {
+    const result = this.db
+      .prepare(
+        `INSERT INTO announced_milestones (github_user_id, milestone, announced_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT (github_user_id, milestone) DO NOTHING`,
+      )
+      .run(githubUserId, milestone, toEpoch(new Date()));
+    return result.changes > 0;
+  }
+
+  async markReleaseAnnounced(repository: string, releaseId: number): Promise<boolean> {
+    const result = this.db
+      .prepare(
+        `INSERT INTO announced_releases (repository, release_id, announced_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT (repository, release_id) DO NOTHING`,
+      )
+      .run(repository, releaseId, toEpoch(new Date()));
+    return result.changes > 0;
+  }
+
+  async unmarkReleaseAnnounced(repository: string, releaseId: number): Promise<void> {
+    this.db
+      .prepare("DELETE FROM announced_releases WHERE repository = ? AND release_id = ?")
+      .run(repository, releaseId);
+  }
+
+  async markPullRequestRecorded(repository: string, number: number): Promise<boolean> {
+    const result = this.db
+      .prepare(
+        `INSERT INTO recorded_pull_requests (repository, number, recorded_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT (repository, number) DO NOTHING`,
+      )
+      .run(repository, number, toEpoch(new Date()));
+    return result.changes > 0;
+  }
+
+  async hasAnnouncedReleases(): Promise<boolean> {
+    const row = this.db
+      .prepare("SELECT EXISTS (SELECT 1 FROM announced_releases) AS present")
+      .get() as { present: number };
+    return row.present === 1;
+  }
+
+  /* OAuth ---------------------------------------------------------------- */
+
+  async createOAuthState(state: OAuthState): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO oauth_states (state, discord_user_id, created_at, expires_at)
+         VALUES (?, ?, ?, ?)`,
+      )
+      .run(state.state, state.discordUserId, toEpoch(state.createdAt), toEpoch(state.expiresAt));
+  }
+
+  async consumeOAuthState(state: string, now: Date = new Date()): Promise<OAuthState | null> {
+    return this.db.transaction(() => {
+      const row = this.db.prepare("SELECT * FROM oauth_states WHERE state = ?").get(state) as
+        | OAuthStateRow
+        | undefined;
+      if (!row) return null;
+
+      // Single-use regardless of expiry, so a leaked state cannot be replayed.
+      this.db.prepare("DELETE FROM oauth_states WHERE state = ?").run(state);
+
+      if (row.expires_at < toEpoch(now)) return null;
+
+      return {
+        state: row.state,
+        discordUserId: row.discord_user_id,
+        createdAt: fromEpoch(row.created_at),
+        expiresAt: fromEpoch(row.expires_at),
+      };
+    })();
+  }
+
+  async pruneExpiredOAuthStates(now: Date = new Date()): Promise<number> {
+    const result = this.db
+      .prepare("DELETE FROM oauth_states WHERE expires_at < ?")
+      .run(toEpoch(now));
+    return result.changes;
+  }
+
+  async close(): Promise<void> {
+    this.db.close();
+  }
+}

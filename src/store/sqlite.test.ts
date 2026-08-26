@@ -1,0 +1,241 @@
+import assert from "node:assert/strict";
+import { beforeEach, describe, it } from "node:test";
+
+import { SqliteStore } from "./sqlite.js";
+
+let store: SqliteStore;
+
+beforeEach(() => {
+  store = SqliteStore.open(":memory:");
+});
+
+describe("identity links", () => {
+  it("round-trips a link by Discord ID, GitHub ID, and login", async () => {
+    await store.linkIdentity({ discordUserId: "d1", githubUserId: 7, githubLogin: "alice" });
+
+    const byDiscord = await store.getLinkByDiscordId("d1");
+    assert.equal(byDiscord?.githubUserId, 7);
+    assert.equal((await store.getLinkByGithubId(7))?.discordUserId, "d1");
+    assert.equal((await store.getLinkByGithubLogin("ALICE"))?.discordUserId, "d1");
+  });
+
+  it("lets a Discord user re-link to a different GitHub account", async () => {
+    await store.linkIdentity({ discordUserId: "d1", githubUserId: 7, githubLogin: "alice" });
+    await store.linkIdentity({ discordUserId: "d1", githubUserId: 9, githubLogin: "alice-work" });
+
+    assert.equal((await store.getLinkByDiscordId("d1"))?.githubUserId, 9);
+    assert.equal(await store.getLinkByGithubId(7), null);
+    assert.equal((await store.listLinks()).length, 1);
+  });
+
+  it("moves a GitHub account when a second Discord user claims it", async () => {
+    await store.linkIdentity({ discordUserId: "d1", githubUserId: 7, githubLogin: "alice" });
+    await store.linkIdentity({ discordUserId: "d2", githubUserId: 7, githubLogin: "alice" });
+
+    assert.equal(await store.getLinkByDiscordId("d1"), null);
+    assert.equal((await store.getLinkByGithubId(7))?.discordUserId, "d2");
+  });
+
+  it("reports whether an unlink removed anything", async () => {
+    await store.linkIdentity({ discordUserId: "d1", githubUserId: 7, githubLogin: "alice" });
+    assert.equal(await store.unlinkDiscordUser("d1"), true);
+    assert.equal(await store.unlinkDiscordUser("d1"), false);
+  });
+});
+
+describe("sponsorships", () => {
+  const record = (id: string, cents: number, login: string | null = null) => ({
+    provider: "github_sponsors" as const,
+    providerAccountId: id,
+    githubLogin: login,
+    monthlyAmountCents: cents,
+    active: true,
+  });
+
+  it("deactivates sponsorships missing from a fresh snapshot", async () => {
+    await store.replaceSponsorships("github_sponsors", [record("a", 500), record("b", 1000)]);
+    assert.equal((await store.listActiveSponsorships()).length, 2);
+
+    await store.replaceSponsorships("github_sponsors", [record("a", 500)]);
+    const active = await store.listActiveSponsorships();
+    assert.deepEqual(
+      active.map((s) => s.providerAccountId),
+      ["a"],
+    );
+  });
+
+  it("leaves other providers untouched when replacing one", async () => {
+    await store.replaceSponsorships("github_sponsors", [record("a", 500)]);
+    await store.replaceSponsorships("open_collective", [
+      { ...record("oc1", 800), provider: "open_collective" as const },
+    ]);
+    await store.replaceSponsorships("github_sponsors", []);
+
+    const active = await store.listActiveSponsorships();
+    assert.deepEqual(
+      active.map((s) => s.provider),
+      ["open_collective"],
+    );
+  });
+
+  it("counts someone sponsoring through both providers once", async () => {
+    await store.replaceSponsorships("github_sponsors", [record("a", 500, "alice")]);
+    await store.replaceSponsorships("open_collective", [
+      { ...record("oc1", 800, "alice"), provider: "open_collective" as const },
+    ]);
+
+    assert.equal(await store.countActiveSponsors(), 1);
+  });
+
+  it("counts anonymous sponsorships separately", async () => {
+    await store.replaceSponsorships("github_sponsors", [record("a", 500), record("b", 500)]);
+    assert.equal(await store.countActiveSponsors(), 2);
+  });
+});
+
+describe("contributions", () => {
+  it("keeps the earliest first-contribution date across upserts", async () => {
+    const early = new Date("2025-05-01T00:00:00Z");
+    const late = new Date("2025-09-01T00:00:00Z");
+
+    await store.upsertContribution({
+      githubUserId: 7,
+      githubLogin: "alice",
+      repository: "vale",
+      mergedPrCount: 3,
+      firstContributionAt: late,
+    });
+    await store.upsertContribution({
+      githubUserId: 7,
+      githubLogin: "alice",
+      repository: "vale",
+      mergedPrCount: 5,
+      firstContributionAt: early,
+    });
+
+    const [row] = await store.listContributions(7);
+    assert.equal(row?.mergedPrCount, 5);
+    assert.equal(row?.firstContributionAt?.toISOString(), early.toISOString());
+  });
+
+  it("tracks repositories independently for one contributor", async () => {
+    for (const [repo, count] of [
+      ["vale", 14],
+      ["vale-ls", 6],
+    ] as const) {
+      await store.upsertContribution({
+        githubUserId: 7,
+        githubLogin: "alice",
+        repository: repo,
+        mergedPrCount: count,
+        firstContributionAt: null,
+      });
+    }
+
+    const rows = await store.listContributions(7);
+    assert.deepEqual(
+      rows.map((r) => [r.repository, r.mergedPrCount]),
+      [
+        ["vale", 14],
+        ["vale-ls", 6],
+      ],
+    );
+    assert.equal(await store.countContributors(), 1);
+  });
+});
+
+describe("announcement claims", () => {
+  it("only lets one caller claim a milestone", async () => {
+    assert.equal(await store.markMilestoneAnnounced(7, 10), true);
+    assert.equal(await store.markMilestoneAnnounced(7, 10), false);
+    assert.equal(await store.markMilestoneAnnounced(7, 25), true);
+  });
+
+  it("only lets one caller claim a release", async () => {
+    assert.equal(await store.markReleaseAnnounced("vale", 1), true);
+    assert.equal(await store.markReleaseAnnounced("vale", 1), false);
+    assert.equal(await store.markReleaseAnnounced("vale-ls", 1), true);
+  });
+
+  it("makes a released claim available again", async () => {
+    await store.markReleaseAnnounced("vale", 1);
+    await store.unmarkReleaseAnnounced("vale", 1);
+
+    // A failed announcement must be retryable rather than silently lost.
+    assert.equal(await store.markReleaseAnnounced("vale", 1), true);
+  });
+
+  it("reports whether any release has been announced", async () => {
+    assert.equal(await store.hasAnnouncedReleases(), false);
+    await store.markReleaseAnnounced("vale", 1);
+    assert.equal(await store.hasAnnouncedReleases(), true);
+  });
+
+  it("counts a merged pull request only once across redeliveries", async () => {
+    assert.equal(await store.markPullRequestRecorded("vale", 742), true);
+    assert.equal(await store.markPullRequestRecorded("vale", 742), false);
+    // The same number in a different repository is a different pull request.
+    assert.equal(await store.markPullRequestRecorded("vale-ls", 742), true);
+  });
+});
+
+describe("oauth states", () => {
+  const state = (value: string, expiresAt: Date) => ({
+    state: value,
+    discordUserId: "d1",
+    createdAt: new Date("2025-01-01T00:00:00Z"),
+    expiresAt,
+  });
+
+  it("consumes a state exactly once", async () => {
+    await store.createOAuthState(state("abc", new Date("2999-01-01T00:00:00Z")));
+
+    assert.equal((await store.consumeOAuthState("abc"))?.discordUserId, "d1");
+    assert.equal(await store.consumeOAuthState("abc"), null);
+  });
+
+  it("rejects an expired state and still consumes it", async () => {
+    const expiry = new Date("2025-01-01T00:10:00Z");
+    await store.createOAuthState(state("old", expiry));
+
+    const after = new Date("2025-01-01T00:11:00Z");
+    assert.equal(await store.consumeOAuthState("old", after), null);
+    assert.equal(await store.consumeOAuthState("old", new Date("2025-01-01T00:05:00Z")), null);
+  });
+
+  it("prunes only expired states", async () => {
+    await store.createOAuthState(state("old", new Date("2025-01-01T00:10:00Z")));
+    await store.createOAuthState(state("new", new Date("2999-01-01T00:00:00Z")));
+
+    assert.equal(await store.pruneExpiredOAuthStates(new Date("2025-06-01T00:00:00Z")), 1);
+    assert.notEqual(await store.consumeOAuthState("new"), null);
+  });
+});
+
+describe("role bookkeeping", () => {
+  it("records and removes granted roles idempotently", async () => {
+    await store.recordGrantedRole("d1", "contributor");
+    await store.recordGrantedRole("d1", "contributor");
+    await store.recordGrantedRole("d1", "sponsor");
+
+    assert.deepEqual((await store.listGrantedRoles("d1")).sort(), ["contributor", "sponsor"]);
+
+    await store.removeGrantedRole("d1", "sponsor");
+    assert.deepEqual(await store.listGrantedRoles("d1"), ["contributor"]);
+  });
+
+  it("stores manual grants with attribution", async () => {
+    await store.addManualGrant({
+      discordUserId: "d1",
+      roleKey: "contributor",
+      grantedBy: "maintainer-1",
+      reason: "docs and triage",
+    });
+
+    const [grant] = await store.listManualGrants("d1");
+    assert.equal(grant?.grantedBy, "maintainer-1");
+    assert.equal(grant?.reason, "docs and triage");
+    assert.equal(await store.removeManualGrant("d1", "contributor"), true);
+    assert.equal(await store.removeManualGrant("d1", "contributor"), false);
+  });
+});
