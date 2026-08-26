@@ -31,6 +31,10 @@ discord:
     releases: releases
     project_feed: project-feed
 
+    # A single message here is edited in place to act as a live dashboard.
+    # Leave it unset to disable the dashboard entirely.
+    status: project-status
+
 # Roles are a map of your own keys to how each is earned. Discord role names
 # are matched case-insensitively, and the roles must already exist in the
 # server, with the bot's own role positioned above them.
@@ -74,6 +78,10 @@ roles:
     name: Community Helper
     manual: true
 
+dashboard:
+  # Issues carrying this label are counted as "help wanted" on the dashboard.
+  help_wanted_label: help wanted
+
 schedule:
   # How often to re-derive every linked member's roles from GitHub and the
   # funding providers. This is what repairs state after a missed webhook.
@@ -81,6 +89,10 @@ schedule:
 
   # How often to check for releases that arrived without a webhook.
   releases: 15m
+
+  # How often to rewrite the dashboard message. The "last updated" line is a
+  # Discord relative timestamp, so it keeps counting up between rewrites.
+  dashboard: 15m
 
 privacy:
   # Sponsorship amounts are never displayed while this is false. They are

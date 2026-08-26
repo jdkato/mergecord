@@ -79,10 +79,21 @@ export const configSchema = z.object({
 
   roles: z.record(z.string().min(1), roleDefinition).default({}),
 
+  dashboard: z
+    .object({
+      /**
+       * Label counted as "help wanted" on the dashboard. Projects that use a
+       * different label for contribution-ready issues can point this at it.
+       */
+      help_wanted_label: z.string().min(1).default("help wanted"),
+    })
+    .prefault({}),
+
   schedule: z
     .object({
       reconcile: durationString.default("1h"),
       releases: durationString.default("15m"),
+      dashboard: durationString.default("15m"),
     })
     .prefault({}),
 
@@ -131,7 +142,8 @@ export interface ForgecordConfig {
     channels: { releases?: string; projectFeed?: string; status?: string };
   };
   roles: RoleConfig[];
-  schedule: { reconcileMs: number; releasesMs: number };
+  dashboard: { helpWantedLabel: string };
+  schedule: { reconcileMs: number; releasesMs: number; dashboardMs: number };
   privacy: { publicSponsorAmounts: boolean };
 }
 
@@ -214,9 +226,11 @@ export function normalize(raw: RawConfig): ForgecordConfig {
       },
     },
     roles,
+    dashboard: { helpWantedLabel: raw.dashboard.help_wanted_label },
     schedule: {
       reconcileMs: parseDuration(raw.schedule.reconcile),
       releasesMs: parseDuration(raw.schedule.releases),
+      dashboardMs: parseDuration(raw.schedule.dashboard),
     },
     privacy: { publicSponsorAmounts: raw.privacy.public_sponsor_amounts },
   };

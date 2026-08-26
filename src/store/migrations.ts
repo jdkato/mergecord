@@ -80,6 +80,16 @@ export const MIGRATIONS: string[] = [
     expires_at      INTEGER NOT NULL
   );
   `,
+
+  // 2 — durable key/value state, used by the persistent dashboard to remember
+  // which message it owns across restarts.
+  `
+  CREATE TABLE bot_state (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function migrate(db: Database): number {

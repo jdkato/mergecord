@@ -195,20 +195,22 @@ export function sponsorsEmbed(
   return embed.setDescription(description.join("\n"));
 }
 
-export function projectEmbed(
-  config: ForgecordConfig,
-  options: {
-    latestReleases: { repository: string; tagName: string; htmlUrl: string }[];
-    openIssues: number;
-    openPullRequests: number;
-    contributors: number;
-    sponsors: number;
-  },
-): EmbedBuilder {
+export interface ProjectStatus {
+  latestReleases: { repository: string; tagName: string; htmlUrl: string }[];
+  openIssues: number;
+  openPullRequests: number;
+  helpWanted: number;
+  contributors: number;
+  sponsors: number;
+  /** When the figures were gathered. Rendered as a self-updating timestamp. */
+  updatedAt: Date;
+}
+
+export function projectEmbed(config: ForgecordConfig, options: ProjectStatus): EmbedBuilder {
   const embed = new EmbedBuilder()
     .setColor(COLORS.info)
     .setTitle(`${config.project.name} — project status`)
-    .setTimestamp(new Date())
+    .setTimestamp(options.updatedAt)
     .setFooter({ text: config.project.name });
 
   if (config.project.url) embed.setURL(config.project.url);
@@ -223,7 +225,11 @@ export function projectEmbed(
   embed.addFields(
     {
       name: "Development",
-      value: `Open issues: **${options.openIssues}**\nOpen PRs: **${options.openPullRequests}**`,
+      value: [
+        `Open issues: **${options.openIssues}**`,
+        `Open PRs: **${options.openPullRequests}**`,
+        `Help wanted: **${options.helpWanted}**`,
+      ].join("\n"),
       inline: true,
     },
     {
@@ -233,7 +239,14 @@ export function projectEmbed(
     },
   );
 
-  return embed;
+  // A Discord relative timestamp keeps counting up in each viewer's client, so
+  // a dashboard that is only rewritten every few minutes never looks stale.
+  return embed.setDescription(`Last updated ${relativeTimestamp(options.updatedAt)}`);
+}
+
+/** Discord renders `<t:seconds:R>` as a live relative time, in local format. */
+export function relativeTimestamp(date: Date): string {
+  return `<t:${Math.floor(date.getTime() / 1000)}:R>`;
 }
 
 function formatMonth(date: Date): string {

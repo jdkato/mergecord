@@ -105,6 +105,11 @@ export interface Store {
    */
   hasAnnouncedReleases(): Promise<boolean>;
 
+  /* Durable state -------------------------------------------------------- */
+  getState(key: string): Promise<string | null>;
+  setState(key: string, value: string): Promise<void>;
+  deleteState(key: string): Promise<void>;
+
   /* OAuth ---------------------------------------------------------------- */
   createOAuthState(state: OAuthState): Promise<void>;
   /** Single-use: returns the state and deletes it, or null if unknown/expired. */
