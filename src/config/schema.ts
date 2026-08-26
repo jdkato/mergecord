@@ -82,6 +82,20 @@ export const configSchema = z.object({
 
   roles: z.record(z.string().min(1), roleDefinition).default({}),
 
+  onboarding: z
+    .object({
+      /** Linked from onboarding replies, when the project has one. */
+      contributing_url: z.string().url().optional(),
+      /** Labels searched for issues to suggest to a newcomer, in order. */
+      good_first_issue_labels: z.array(z.string().min(1)).default(["good first issue", "help wanted"]),
+      /**
+       * Channel to greet new members in. Unset means no greeting at all:
+       * a bot that messages every arrival is a bot people mute.
+       */
+      welcome_channel: z.string().optional(),
+    })
+    .prefault({}),
+
   showcase: z
     .object({
       /** Repository holding the adopters list, within `github.organization`. */
@@ -236,6 +250,11 @@ export interface ForgecordConfig {
     channels: { releases?: string; projectFeed?: string; status?: string };
   };
   roles: RoleConfig[];
+  onboarding: {
+    contributingUrl: string | null;
+    goodFirstIssueLabels: string[];
+    welcomeChannel: string | null;
+  };
   showcase?: {
     repository: string;
     path: string;
@@ -379,6 +398,11 @@ export function normalize(raw: RawConfig): ForgecordConfig {
       announceNewSponsors: raw.feed.announce_new_sponsors,
     },
     dashboard: { helpWantedLabel: raw.dashboard.help_wanted_label },
+    onboarding: {
+      contributingUrl: raw.onboarding.contributing_url ?? null,
+      goodFirstIssueLabels: raw.onboarding.good_first_issue_labels,
+      welcomeChannel: raw.onboarding.welcome_channel ?? null,
+    },
     schedule: {
       eventsMs: parseDuration(raw.schedule.events),
       reconcileMs: parseDuration(raw.schedule.reconcile),

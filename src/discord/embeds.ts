@@ -213,6 +213,70 @@ export function contributorEmbed(config: ForgecordConfig, options: ContributorVi
   return embed.addFields(fields);
 }
 
+export function onboardingEmbed(
+  config: ForgecordConfig,
+  options: {
+    stage: { kind: "unlinked" } | { kind: "newcomer" } | { kind: "contributor"; total: number };
+    suggestions: { label: string; issues: IssueSummary[] } | null;
+    contributingUrl: string | null;
+    hasDocs: boolean;
+  },
+): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.contributor)
+    .setTitle(`Contributing to ${config.project.name}`)
+    .setFooter({ text: config.project.name });
+
+  // What is worth saying depends on where the person already is.
+  const opening =
+    options.stage.kind === "unlinked"
+      ? "Start by linking your GitHub account with `/link github`. That is what lets contributions and " +
+        "sponsorship show up here — it only asks for `read:user`, and never stores a token."
+      : options.stage.kind === "newcomer"
+        ? "Your GitHub account is linked, so anything you land will be recognized automatically."
+        : `You have **${options.stage.total}** merged ${
+            options.stage.total === 1 ? "contribution" : "contributions"
+          }. Thank you — here is what could use attention next.`;
+
+  embed.setDescription(opening);
+
+  if (options.suggestions) {
+    const lines = options.suggestions.issues.map(
+      (issue) => `\`${issue.repository}\` [#${issue.number} — ${truncate(issue.title, 80)}](${issue.htmlUrl})`,
+    );
+    embed.addFields({
+      name: `Open \`${options.suggestions.label}\``,
+      value: truncate(lines.join("\n"), FIELD_VALUE_LIMIT),
+    });
+  } else {
+    embed.addFields({
+      name: "Open issues",
+      value:
+        "Nothing is tagged for newcomers right now. `/issues` lists everything open, and asking here is " +
+        "always a reasonable way to start.",
+    });
+  }
+
+  const pointers = [
+    options.contributingUrl ? `[Contributing guide](${options.contributingUrl})` : null,
+    options.hasDocs ? "`/docs` — search the documentation" : null,
+    "`/issues` — everything open, filterable by label",
+  ].filter((line): line is string => line !== null);
+
+  return embed.addFields({ name: "Where to look", value: pointers.join("\n") });
+}
+
+export function welcomeEmbed(config: ForgecordConfig, mention: string): EmbedBuilder {
+  return new EmbedBuilder()
+    .setColor(COLORS.contributor)
+    .setDescription(
+      `Welcome, ${mention}! This server is where ${config.project.name} gets built and talked about.\n\n` +
+        "Run `/contribute` whenever you want a place to start, or `/link github` to have your " +
+        "contributions recognized here.",
+    )
+    .setFooter({ text: config.project.name });
+}
+
 export function newPackageEmbed(
   config: ForgecordConfig,
   entry: { name: string; description: string | null; homepage: string | null; repository: string | null; tags: string[] },

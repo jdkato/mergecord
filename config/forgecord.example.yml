@@ -85,6 +85,20 @@ roles:
     name: Community Helper
     manual: true
 
+onboarding:
+  # Linked from /contribute, when the project has a guide.
+  contributing_url: https://docs.vale.sh/guides/contributing
+
+  # Tried in order, most welcoming first: a newcomer should not be handed a
+  # hard task just because it sorted first in a merged list.
+  good_first_issue_labels:
+    - good first issue
+    - help wanted
+
+  # Greet new members here. Leave unset for no greeting at all -- a bot that
+  # messages every arrival is a bot people mute.
+  # welcome_channel: welcome
+
 # Optional. Lets maintainers promote a #showcase post into a pull request
 # adding an entry to the site's adopters list. Needs a GITHUB_TOKEN with write
 # access, like escalation.
