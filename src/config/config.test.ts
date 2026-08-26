@@ -194,6 +194,57 @@ roles:
     assert.deepEqual(config.roles[0]?.criterion, { kind: "manual" });
   });
 
+  it("parses role colour into an integer and carries hoist through", () => {
+    const config = parseConfig(
+      `${MINIMAL}
+roles:
+  contributor:
+    name: Contributor
+    color: "#57F287"
+    hoist: true
+    github:
+      merged_pr: true
+`,
+      {},
+    );
+
+    assert.equal(config.roles[0]?.color, 0x57f287);
+    assert.equal(config.roles[0]?.hoist, true);
+  });
+
+  it("accepts a colour without the leading hash", () => {
+    const config = parseConfig(
+      `${MINIMAL}\nroles:\n  c:\n    name: C\n    color: "57F287"\n    manual: true\n`,
+      {},
+    );
+    assert.equal(config.roles[0]?.color, 0x57f287);
+  });
+
+  it("leaves colour and hoist null when unset, so nothing is restyled", () => {
+    // Unset means "leave whatever the guild has", not "make it default".
+    const config = parseConfig(
+      `${MINIMAL}\nroles:\n  c:\n    name: C\n    manual: true\n`,
+      {},
+    );
+
+    assert.equal(config.roles[0]?.color, null);
+    assert.equal(config.roles[0]?.hoist, null);
+  });
+
+  it("rejects a colour that is not a six-digit hex value", () => {
+    for (const bad of ["red", "#FFF", "#GGGGGG", "57F2870"]) {
+      assert.throws(
+        () =>
+          parseConfig(
+            `${MINIMAL}\nroles:\n  c:\n    name: C\n    color: "${bad}"\n    manual: true\n`,
+            {},
+          ),
+        /hex colour/,
+        bad,
+      );
+    }
+  });
+
   it("rejects a role with no criteria", () => {
     assert.throws(
       () => parseConfig(`${MINIMAL}\nroles:\n  mystery:\n    name: Mystery\n`, {}),

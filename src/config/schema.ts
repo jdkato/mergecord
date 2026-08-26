@@ -46,6 +46,19 @@ export function isExternalRepository(repository: string): boolean {
 const roleDefinition = z.object({
   /** The Discord role name. Matched case-insensitively against the guild's roles. */
   name: z.string().min(1),
+  /**
+   * Role colour as a hex string. Recognition nobody can see is not
+   * recognition, and colour is half of how Discord shows it.
+   */
+  color: z
+    .string()
+    .regex(/^#?[0-9a-fA-F]{6}$/, 'Expected a hex colour like "#57F287"')
+    .optional(),
+  /**
+   * Show holders in their own section of the member list. This is the other
+   * half: a hoisted role is visible at a glance, an unhoisted one is not.
+   */
+  hoist: z.boolean().optional(),
   /** Once granted, never revoked by reconciliation. Defaults to true for contribution roles. */
   permanent: z.boolean().optional(),
   /** Only ever granted by a maintainer; reconciliation leaves it alone entirely. */
@@ -276,6 +289,10 @@ export interface RoleConfig {
   key: string;
   /** The Discord role name to look for in the guild. */
   name: string;
+  /** Colour as an integer, or null to leave whatever the guild already has. */
+  color: number | null;
+  /** Whether to show holders separately, or null to leave it alone. */
+  hoist: boolean | null;
   /** Reconciliation never removes a permanent role once it has been granted. */
   permanent: boolean;
   criterion: RoleCriterion;
@@ -380,6 +397,10 @@ export function normalize(raw: RawConfig): ForgecordConfig {
     return {
       key,
       name: role.name,
+      // Unset means "leave it as it is" rather than "make it default", so the
+      // bot never quietly restyles a role somebody arranged deliberately.
+      color: role.color ? Number.parseInt(role.color.replace(/^#/, ""), 16) : null,
+      hoist: role.hoist ?? null,
       // Contribution and package roles default to permanent: both describe
       // something a person did. Sponsor roles describe a present state and
       // default to revocable.

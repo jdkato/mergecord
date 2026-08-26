@@ -50,6 +50,13 @@ roles:
   # repository. Permanent by default: contribution history does not expire.
   contributor:
     name: Contributor
+
+    # Recognition nobody can see is not recognition. `hoist` gives holders
+    # their own section in the member list, which is what makes a role
+    # visible at all; colour is the other half.
+    color: "#57F287"
+    hoist: true
+
     github:
       merged_pr: true
       # Raise this if a single merged PR should not be enough.
@@ -59,6 +66,8 @@ roles:
   # automatically when the sponsorship lapses.
   sponsor:
     name: Sponsor
+    color: "#EB459E"
+    hoist: true
     github_sponsors: true
     open_collective: true
 
@@ -70,6 +79,8 @@ roles:
   # Gold Sponsor, since both criteria are satisfied.
   gold_sponsor:
     name: Gold Sponsor
+    color: "#FEE75C"
+    hoist: true
     github_sponsors: true
     open_collective: true
     minimum_monthly: 100
@@ -77,6 +88,10 @@ roles:
   # Scoped to one repository, so it marks where somebody has worked rather
   # than recognizing them for contributing generally. Several of these give a
   # server a usable "who knows this area" signal.
+  #
+  # Deliberately not hoisted: a handful of area roles each with their own
+  # member-list section turns the sidebar into a directory nobody reads.
+  # Omitting colour and hoist leaves whatever the server already has.
   language_server:
     name: Language Server
     github:
@@ -96,6 +111,8 @@ roles:
   # its own; use /recognize and /unrecognize.
   maintainer:
     name: Maintainer
+    color: "#5865F2"
+    hoist: true
     manual: true
 
   # Awarded automatically to anyone publishing a package listed in the
