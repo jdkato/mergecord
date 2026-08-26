@@ -41,6 +41,8 @@ Discord a useful interface to the project itself.
   adopters list.
 - **Onboards new contributors** by answering "where do I start" differently
   depending on who is asking.
+- **Folds good Discord answers back into the documentation**, so support work
+  ends up somewhere searchable.
 - **Reconciles everything periodically**, so a missed webhook repairs itself.
 
 Multi-repository projects are the default assumption. A contributor who opens
@@ -65,9 +67,10 @@ has one unified profile.
 | `/recognize` | Manage Roles | Grant a role for work GitHub cannot measure |
 | `/unrecognize` | Manage Roles | Withdraw a manual grant |
 
-Plus two right-click actions on any message, under **Apps**:
-**Create GitHub Issue** ([escalating a discussion](#escalating-a-discussion))
-and **Add to Showcase** ([promoting a showcase post](#promoting-a-showcase-post)).
+Plus three right-click actions on any message, under **Apps**:
+**Create GitHub Issue** ([escalating a discussion](#escalating-a-discussion)),
+**Add to Showcase** ([promoting a showcase post](#promoting-a-showcase-post)),
+and **Save to FAQ** ([folding an answer into the docs](#folding-an-answer-into-the-docs)).
 
 ## Setup
 
@@ -261,6 +264,43 @@ other direction would expose someone who asked not to be named.
 `Gold Sponsor`, because both criteria are satisfied and roles are evaluated
 independently. If you want highest-tier-only, that is a change to
 `decideRoles`, not a config option.
+
+## Folding an answer into the docs
+
+Right-click a good answer → **Apps → Save to FAQ**. A modal opens with the
+answer prefilled, and submitting it opens a pull request adding a Q&A entry to
+the documentation's FAQ.
+
+```yaml
+faq:
+  repository: vale.sh
+  path: docs/guides/faq.md
+  allowed_roles:
+    - Maintainer
+```
+
+This exists because a Discord answer is invisible: not indexed, barely
+searchable even inside Discord, and gone from view within a day. Vale's FAQ
+already tells people to ask in Discord when it does not cover their case, so
+this is that loop closing — the documentation is what search engines actually
+read.
+
+Some details worth knowing:
+
+- **Sections come from the live document**, not from config, so they cannot
+  drift out of step with the real FAQ. The accepted headings are shown in the
+  modal.
+- **The question is prefilled from the message being replied to.** Right-click
+  the answer and the question usually fills itself in, because that is where it
+  was asked.
+- **Entries are appended within their section**, not sorted. The FAQ is in a
+  curated order, and an insertion should read as an addition rather than a
+  rearrangement of somebody's deliberate sequence.
+- **A duplicate question is refused**, across every section, not just the one
+  being added to.
+- Discord formatting is repaired on the way in: an unclosed code fence is
+  closed, since one would otherwise swallow the rest of the page, and mentions
+  that mean nothing outside the server are replaced.
 
 ## Onboarding
 
@@ -504,6 +544,7 @@ src/
 ├── dashboard/       Persistent project status message
 ├── discord/         Client, role decisions, embeds, commands
 ├── events/          Project events as Discord scheduled events
+├── faq/             Documentation FAQ editing
 ├── gitbook/         Documentation search
 ├── github/          REST and GraphQL clients, webhooks, event handling
 ├── http/            OAuth callback and webhook endpoint
@@ -532,7 +573,14 @@ richer contributor profiles.
 
 **Phase 3 (in progress)** — Discord-to-GitHub issue escalation, GitBook
 documentation search, package registry and author recognition, project events
-as Discord scheduled events, showcase promotion, contributor onboarding.
+as Discord scheduled events, showcase promotion, contributor onboarding,
+FAQ promotion.
 
-**Not yet built** — GitHub Discussions integration, and additional funding
-providers (Polar.sh is the obvious next one) or source-control platforms.
+**Not yet built** — additional funding providers (Polar.sh is the obvious next
+one) and additional source-control platforms.
+
+**Deliberately not built** — GitHub Discussions integration. Vale's reference
+deployment turned Discussions off and uses Discord for that conversation
+instead, which is the arrangement this bot is built around: GitHub stays the
+source of truth for development, and Discord is where the discussion happens.
+Escalation is the path from one to the other.

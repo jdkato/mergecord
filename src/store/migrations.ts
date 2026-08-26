@@ -149,6 +149,19 @@ export const MIGRATIONS: string[] = [
     promoted_at        INTEGER NOT NULL
   );
   `,
+
+  // 8 — answers folded into the documentation FAQ, so one message cannot open
+  // two pull requests against the same document.
+  `
+  CREATE TABLE faq_promotions (
+    discord_message_id  TEXT PRIMARY KEY,
+    question            TEXT NOT NULL,
+    pull_request_url    TEXT NOT NULL,
+    pull_request_number INTEGER NOT NULL,
+    promoted_by         TEXT NOT NULL,
+    promoted_at         INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function migrate(db: Database): number {

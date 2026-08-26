@@ -111,6 +111,17 @@ export const configSchema = z.object({
 
   roles: z.record(z.string().min(1), roleDefinition).default({}),
 
+  faq: z
+    .object({
+      /** Repository holding the FAQ document, within `github.organization`. */
+      repository: repoName,
+      path: z.string().min(1).default("docs/guides/faq.md"),
+      /** Discord roles permitted to promote. Empty falls back to Manage Messages. */
+      allowed_roles: z.array(z.string().min(1)).default([]),
+      branch_prefix: z.string().min(1).default("faq/"),
+    })
+    .optional(),
+
   onboarding: z
     .object({
       /** Linked from onboarding replies, when the project has one. */
@@ -279,6 +290,12 @@ export interface ForgecordConfig {
     channels: { releases?: string; projectFeed?: string; status?: string };
   };
   roles: RoleConfig[];
+  faq?: {
+    repository: string;
+    path: string;
+    allowedRoles: string[];
+    branchPrefix: string;
+  };
   onboarding: {
     contributingUrl: string | null;
     goodFirstIssueLabels: string[];
@@ -470,6 +487,15 @@ export function normalize(raw: RawConfig): ForgecordConfig {
   };
 
   if (raw.opencollective) config.openCollective = raw.opencollective;
+
+  if (raw.faq) {
+    config.faq = {
+      repository: raw.faq.repository,
+      path: raw.faq.path,
+      allowedRoles: raw.faq.allowed_roles,
+      branchPrefix: raw.faq.branch_prefix,
+    };
+  }
 
   if (raw.showcase) {
     config.showcase = {

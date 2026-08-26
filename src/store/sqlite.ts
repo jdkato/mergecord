@@ -506,6 +506,35 @@ export class SqliteStore implements Store {
     return row ? { url: row.pull_request_url, number: row.pull_request_number } : null;
   }
 
+  /* FAQ ------------------------------------------------------------------- */
+
+  async recordFaqPromotion(record: {
+    discordMessageId: string;
+    question: string;
+    pullRequestUrl: string;
+    pullRequestNumber: number;
+    promotedBy: string;
+  }): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO faq_promotions
+           (discord_message_id, question, pull_request_url, pull_request_number, promoted_by, promoted_at)
+         VALUES (@discordMessageId, @question, @pullRequestUrl, @pullRequestNumber, @promotedBy, @promotedAt)
+         ON CONFLICT (discord_message_id) DO NOTHING`,
+      )
+      .run({ ...record, promotedAt: toEpoch(new Date()) });
+  }
+
+  async getFaqPromotion(discordMessageId: string): Promise<{ url: string; number: number } | null> {
+    const row = this.db
+      .prepare(
+        "SELECT pull_request_url, pull_request_number FROM faq_promotions WHERE discord_message_id = ?",
+      )
+      .get(discordMessageId) as { pull_request_url: string; pull_request_number: number } | undefined;
+
+    return row ? { url: row.pull_request_url, number: row.pull_request_number } : null;
+  }
+
   /* Escalation ----------------------------------------------------------- */
 
   async recordEscalation(record: Omit<EscalationRecord, "escalatedAt">): Promise<void> {
