@@ -1,9 +1,18 @@
-import { Client, Events, GatewayIntentBits, MessageFlags, type Interaction } from "discord.js";
+import {
+  Client,
+  Events,
+  GatewayIntentBits,
+  MessageFlags,
+  type GuildMember,
+  type Interaction,
+} from "discord.js";
 
+import { isRecentJoin } from "../onboarding/service.js";
 import { logger } from "../util/logger.js";
 import { buildCommands, buildModalHandlers } from "./commands/index.js";
 import type { Command, ModalHandler } from "./commands/types.js";
-import type { BotContext } from "./context.js";
+import { resolveChannel, type BotContext } from "./context.js";
+import { welcomeEmbed } from "./embeds.js";
 
 const log = logger.child({ component: "discord" });
 
@@ -33,6 +42,42 @@ export function registerInteractionHandler(ctx: BotContext): void {
       await reportFailure(interaction);
     }
   });
+}
+
+/**
+ * Greets new arrivals, when a welcome channel is configured.
+ *
+ * Unconfigured means silent: a bot that messages every arrival is a bot people
+ * mute, so this is opt-in rather than opt-out.
+ */
+export function registerWelcomeHandler(ctx: BotContext): void {
+  const channelName = ctx.config.onboarding.welcomeChannel;
+  if (!channelName) return;
+
+  ctx.client.on(Events.GuildMemberAdd, async (member: GuildMember) => {
+    if (member.guild.id !== ctx.config.discord.guildId) return;
+    if (member.user.bot) return;
+
+    // Discord replays member events on reconnect; greeting on the event alone
+    // would welcome people who joined months ago.
+    if (!isRecentJoin(member.joinedAt)) return;
+
+    try {
+      const channel = await resolveChannel(ctx, channelName);
+      if (!channel || !("send" in channel) || typeof channel.send !== "function") {
+        log.warn("Welcome channel is configured but could not be found", { channel: channelName });
+        return;
+      }
+
+      await channel.send({ embeds: [welcomeEmbed(ctx.config, member.toString())] });
+    } catch (error) {
+      log.warn("Could not welcome a new member", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+  log.info("Welcoming new members", { channel: channelName });
 }
 
 async function dispatch(

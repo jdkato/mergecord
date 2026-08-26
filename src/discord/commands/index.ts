@@ -1,4 +1,5 @@
 import type { BotContext } from "../context.js";
+import { contributeCommand } from "./contribute.js";
 import { contributorCommand, helpCommand } from "./contributor.js";
 import { docsCommand } from "./docs.js";
 import { escalateCommand, escalateModalHandler } from "./escalate.js";
@@ -20,6 +21,7 @@ export function buildCommands(ctx: BotContext): Command[] {
     linkCommand,
     unlinkCommand,
     contributorCommand,
+    contributeCommand,
     projectCommand,
     releasesCommand,
     issuesCommand,

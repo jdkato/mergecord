@@ -55,6 +55,7 @@ export class GitHubClient {
   private readonly gql: typeof graphql;
   private readonly org: string;
   private readonly repos: string[];
+  private readonly externalRepos: string[];
   private readonly log = logger.child({ component: "github" });
 
   constructor(token: string, config: Pick<ForgecordConfig, "github">) {
@@ -62,6 +63,28 @@ export class GitHubClient {
     this.gql = graphql.defaults({ headers: { authorization: `token ${token}`, "user-agent": USER_AGENT } });
     this.org = config.github.organization;
     this.repos = config.github.repositories;
+    this.externalRepos = config.github.externalRepositories;
+  }
+
+  /**
+   * Repositories whose merged pull requests are tracked.
+   *
+   * Project repositories are keyed by their bare name; third-party ones keep
+   * their `owner/name` form, which is both how they are configured and how
+   * they are told apart from the project's own.
+   *
+   * Only contributions fan out this wide. Releases, issues, and statistics
+   * stay project-only — a third-party integration's releases are not the
+   * project's news.
+   */
+  contributionTargets(): { owner: string; repo: string; key: string }[] {
+    return [
+      ...this.repos.map((repo) => ({ owner: this.org, repo, key: repo })),
+      ...this.externalRepos.map((qualified) => {
+        const [owner, repo] = qualified.split("/");
+        return { owner: owner!, repo: repo!, key: qualified };
+      }),
+    ];
   }
 
   get repositories(): string[] {
@@ -160,40 +183,59 @@ export class GitHubClient {
    */
   async listMergedPullRequests(options: { since?: Date; perRepo?: number } = {}): Promise<MergedPullRequest[]> {
     const perRepo = options.perRepo ?? 100;
+    const targets = this.contributionTargets();
 
-    return this.fanOut("Listing merged pull requests", async (repo) => {
-      const merged: MergedPullRequest[] = [];
+    const settled = await Promise.allSettled(
+      targets.map(async (target) => {
+        const merged: MergedPullRequest[] = [];
 
-      for await (const { data } of this.rest.paginate.iterator(this.rest.pulls.list, {
-        owner: this.org,
-        repo,
-        state: "closed",
-        sort: "updated",
-        direction: "desc",
-        per_page: 100,
-      })) {
-        for (const pr of data) {
-          if (!pr.merged_at) continue;
-          const mergedAt = new Date(pr.merged_at);
-          if (options.since && mergedAt < options.since) continue;
+        for await (const { data } of this.rest.paginate.iterator(this.rest.pulls.list, {
+          owner: target.owner,
+          repo: target.repo,
+          state: "closed",
+          sort: "updated",
+          direction: "desc",
+          per_page: 100,
+        })) {
+          for (const pr of data) {
+            if (!pr.merged_at) continue;
+            const mergedAt = new Date(pr.merged_at);
+            if (options.since && mergedAt < options.since) continue;
 
-          merged.push({
-            repository: repo,
-            number: pr.number,
-            title: pr.title,
-            htmlUrl: pr.html_url,
-            mergedAt,
-            author: pr.user ? { id: pr.user.id, login: pr.user.login } : null,
-          });
+            merged.push({
+              repository: target.key,
+              number: pr.number,
+              title: pr.title,
+              htmlUrl: pr.html_url,
+              mergedAt,
+              author: pr.user ? { id: pr.user.id, login: pr.user.login } : null,
+            });
+          }
+
+          if (merged.length >= perRepo) break;
+          // `sort: updated` is not merge order, so an early exit on `since`
+          // would be wrong; the loop stops on the page budget instead.
         }
 
-        if (merged.length >= perRepo) break;
-        // `sort: updated` is not merge order, so an early exit on `since` would
-        // be wrong; the loop stops on the page budget instead.
-      }
+        return merged;
+      }),
+    );
 
-      return merged;
+    const results: MergedPullRequest[] = [];
+    settled.forEach((outcome, index) => {
+      if (outcome.status === "fulfilled") {
+        results.push(...outcome.value);
+      } else {
+        // A third-party repository can be renamed or made private without
+        // warning; that must not stop the project's own history syncing.
+        this.log.warn("Listing merged pull requests failed for one repository", {
+          repository: targets[index]?.key,
+          error: outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason),
+        });
+      }
     });
+
+    return results;
   }
 
   async getRepositoryStats(): Promise<RepositoryStats[]> {

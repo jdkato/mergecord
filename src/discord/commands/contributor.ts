@@ -97,6 +97,7 @@ export const helpCommand: Command = {
       "",
       "`/link github` — connect your GitHub account for contributor and sponsor roles",
       "`/unlink github` — disconnect it again",
+      "`/contribute` — find somewhere to start",
       "`/contributor [user]` — contribution profile across every project repository",
       "`/project` — current project status",
       "`/releases` — recent releases across all repositories",

@@ -142,6 +142,18 @@ describe("contributions", () => {
     );
     assert.equal(await store.countContributors(), 1);
   });
+
+  it("does not count somebody known only from a third-party repository", async () => {
+    await store.upsertContribution({
+      githubUserId: 9,
+      githubLogin: "bob",
+      repository: "redhat-documentation/vale-at-red-hat",
+      mergedPrCount: 5,
+      firstContributionAt: null,
+    });
+
+    assert.equal(await store.countContributors(), 0);
+  });
 });
 
 describe("scheduled events", () => {

@@ -3,7 +3,7 @@ import { Events } from "discord.js";
 import { loadSecrets } from "./config/env.js";
 import { loadConfig } from "./config/load.js";
 import { ConfigError } from "./config/schema.js";
-import { createClient, registerInteractionHandler } from "./discord/client.js";
+import { createClient, registerInteractionHandler, registerWelcomeHandler } from "./discord/client.js";
 import { getRoleResolver, type BotContext } from "./discord/context.js";
 import { GitHubClient } from "./github/client.js";
 import { updateDashboard } from "./dashboard/service.js";
@@ -74,6 +74,7 @@ async function main(): Promise<void> {
   const ctx: BotContext = { config, store, github, openCollective, linking, docs, client };
 
   registerInteractionHandler(ctx);
+  registerWelcomeHandler(ctx);
 
   client.once(Events.ClientReady, (ready) => {
     log.info("Connected to Discord", { user: ready.user.tag });

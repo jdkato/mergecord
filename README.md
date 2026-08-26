@@ -33,10 +33,14 @@ Discord a useful interface to the project itself.
   already answer get a link instead of a retype.
 - **Recognizes package authors** from the project's own registry, and announces
   newly listed packages.
+- **Marks who knows which area** through repository-scoped roles, including
+  third-party ecosystem repositories.
 - **Publishes project events as native Discord scheduled events**, so office
   hours get RSVPs and reminders.
 - **Promotes showcase posts into a pull request** adding the project to its own
   adopters list.
+- **Onboards new contributors** by answering "where do I start" differently
+  depending on who is asking.
 - **Reconciles everything periodically**, so a missed webhook repairs itself.
 
 Multi-repository projects are the default assumption. A contributor who opens
@@ -49,6 +53,7 @@ has one unified profile.
 | --- | --- | --- |
 | `/link github` | anyone | Connect a GitHub account (reply is private) |
 | `/unlink github` | anyone | Disconnect it again |
+| `/contribute` | anyone | Where to start, based on where you already are |
 | `/contributor [user]` | anyone | Contribution profile across all repositories |
 | `/project` | anyone | Open issues, open PRs, contributors, sponsors |
 | `/releases [repository]` | anyone | Recent releases |
@@ -166,6 +171,43 @@ There are three kinds of criteria:
 Roles are independent rather than hierarchical, so someone can be a
 `Contributor` and a `Sponsor` at once.
 
+### Knowledge roles
+
+A contribution role can be scoped to particular repositories, which turns it
+from recognition into a marker of *where* somebody has worked — useful for
+answering "who knows the language server?" in a server of any size.
+
+```yaml
+github:
+  repositories: [vale, vale-ls, vale-action]
+  external_repositories:
+    - redhat-documentation/vale-at-red-hat
+
+roles:
+  language_server:
+    name: Language Server
+    github:
+      merged_pr: true
+      repositories: [vale-ls]
+
+  ecosystem:
+    name: Ecosystem
+    github:
+      merged_pr: true
+      repositories: [redhat-documentation/vale-at-red-hat]
+```
+
+`external_repositories` tracks work outside the organization — ecosystem
+projects, third-party integrations, community styles. **That work never counts
+towards project contribution totals or an unscoped `Contributor` role.**
+Maintaining a third-party integration tells you someone knows the area; it is
+not the same as contributing to the project, and conflating the two would
+inflate both the dashboard and people's profiles. `/contributor` shows it under
+"Also works on", separate from their contributions.
+
+Where GitHub cannot see it at all, `/recognize` still grants any of these by
+hand.
+
 Any string in the config may reference an environment variable as `${VAR}` or
 `${VAR:-default}`. References inside YAML comments are left alone.
 
@@ -219,6 +261,34 @@ other direction would expose someone who asked not to be named.
 `Gold Sponsor`, because both criteria are satisfied and roles are evaluated
 independently. If you want highest-tier-only, that is a change to
 `decideRoles`, not a config option.
+
+## Onboarding
+
+`/contribute` answers "where do I start" using what the bot already knows, so
+the reply is one useful thing rather than the whole contributing guide:
+
+- **Not linked** — how to link, and what linking does and does not expose.
+- **Linked, nothing merged yet** — issues tagged for newcomers.
+- **An existing contributor** — their total, and what needs attention now.
+
+```yaml
+onboarding:
+  contributing_url: https://docs.vale.sh/guides/contributing
+  good_first_issue_labels:
+    - good first issue
+    - help wanted
+  # welcome_channel: welcome
+```
+
+Labels are tried **in order** and the first with anything open wins, rather
+than being merged. A newcomer should not be handed a hard task simply because
+it sorted first.
+
+`welcome_channel` is unset by default, which means no greeting at all. A bot
+that messages every arrival is a bot people mute, so this is opt-in. When it is
+set, greetings are limited to genuinely recent joins — Discord replays member
+events on reconnect, and without that check it would welcome people who joined
+months ago.
 
 ## Promoting a showcase post
 
@@ -439,6 +509,7 @@ src/
 ├── http/            OAuth callback and webhook endpoint
 ├── identity/        GitHub OAuth account linking
 ├── jobs/            Reconciliation and scheduling
+├── onboarding/      Where a person is, and what to tell them
 ├── opencollective/  Open Collective member data
 ├── packages/        Package registry and author recognition
 ├── releases/        Release announcements
@@ -461,8 +532,7 @@ richer contributor profiles.
 
 **Phase 3 (in progress)** — Discord-to-GitHub issue escalation, GitBook
 documentation search, package registry and author recognition, project events
-as Discord scheduled events, showcase promotion.
+as Discord scheduled events, showcase promotion, contributor onboarding.
 
-**Not yet built** — GitHub Discussions integration, contributor onboarding,
-and additional funding providers (Polar.sh is the obvious next one) or
-source-control platforms.
+**Not yet built** — GitHub Discussions integration, and additional funding
+providers (Polar.sh is the obvious next one) or source-control platforms.

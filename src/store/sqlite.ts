@@ -284,7 +284,12 @@ export class SqliteStore implements Store {
 
   async countContributors(): Promise<number> {
     const row = this.db
-      .prepare("SELECT COUNT(DISTINCT github_user_id) AS count FROM contributions WHERE merged_pr_count > 0")
+      .prepare(
+        // Third-party repositories are stored as "owner/name"; they are
+        // knowledge rather than contributions to this project.
+        `SELECT COUNT(DISTINCT github_user_id) AS count FROM contributions
+         WHERE merged_pr_count > 0 AND repository NOT LIKE '%/%'`,
+      )
       .get() as { count: number };
     return row.count;
   }

@@ -1,3 +1,4 @@
+import { isExternalRepository } from "../config/schema.js";
 import type { GitHubClient } from "../github/client.js";
 import type { ContributionRecord, Store } from "../store/types.js";
 import { logger } from "../util/logger.js";
@@ -16,7 +17,13 @@ export const MILESTONES = [1, 10, 25, 50, 100] as const;
 export interface ContributorProfile {
   githubUserId: number;
   githubLogin: string;
+  /** Project repositories, which is what contribution totals are built from. */
   repositories: { repository: string; mergedPrCount: number }[];
+  /**
+   * Third-party repositories they have contributed to, kept separate. This is
+   * where somebody has worked rather than what they have given the project.
+   */
+  externalRepositories: { repository: string; mergedPrCount: number }[];
   totalContributions: number;
   contributorSince: Date | null;
 }
@@ -27,18 +34,28 @@ export function buildProfile(records: ContributionRecord[]): ContributorProfile 
   const first = records[0];
   if (!first) return null;
 
+  const landed = records.filter((record) => record.mergedPrCount > 0);
+  const project = landed.filter((record) => !isExternalRepository(record.repository));
+  const external = landed.filter((record) => isExternalRepository(record.repository));
+
+  // Only project work counts towards "contributor since": a third-party
+  // integration predating any project contribution should not backdate it.
   const dates = records
+    .filter((record) => !isExternalRepository(record.repository))
     .map((record) => record.firstContributionAt)
     .filter((date): date is Date => date !== null)
     .sort((a, b) => a.getTime() - b.getTime());
 
+  const summarize = (rows: ContributionRecord[]) =>
+    rows.map((record) => ({ repository: record.repository, mergedPrCount: record.mergedPrCount }));
+
   return {
     githubUserId: first.githubUserId,
     githubLogin: first.githubLogin,
-    repositories: records
-      .filter((record) => record.mergedPrCount > 0)
-      .map((record) => ({ repository: record.repository, mergedPrCount: record.mergedPrCount })),
-    totalContributions: records.reduce((sum, record) => sum + record.mergedPrCount, 0),
+    repositories: summarize(project),
+    externalRepositories: summarize(external),
+    // Third-party contributions are knowledge, not project contributions.
+    totalContributions: project.reduce((sum, record) => sum + record.mergedPrCount, 0),
     contributorSince: dates[0] ?? null,
   };
 }

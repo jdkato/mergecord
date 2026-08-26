@@ -17,6 +17,27 @@ discord:
   guild_id: "123456789"
 `;
 
+/** A project that also tracks an ecosystem repository outside its org. */
+const WITH_EXTERNAL = `
+project:
+  name: Vale
+github:
+  organization: vale-cli
+  repositories:
+    - vale
+  external_repositories:
+    - redhat-documentation/vale-at-red-hat
+discord:
+  guild_id: "1"
+roles:
+  ecosystem:
+    name: Ecosystem
+    github:
+      merged_pr: true
+      repositories:
+        - redhat-documentation/vale-at-red-hat
+`;
+
 describe("interpolate", () => {
   it("expands environment references", () => {
     assert.equal(interpolate("guild_id: ${GUILD}", { GUILD: "42" }), "guild_id: 42");
@@ -127,7 +148,11 @@ roles:
     const sponsor = config.roles.find((role) => role.key === "sponsor");
 
     assert.equal(contributor?.permanent, true);
-    assert.deepEqual(contributor?.criterion, { kind: "contribution", minimumMergedPrs: 1 });
+    assert.deepEqual(contributor?.criterion, {
+      kind: "contribution",
+      minimumMergedPrs: 1,
+      repositories: null,
+    });
     assert.equal(sponsor?.permanent, false);
     assert.deepEqual(sponsor?.criterion, {
       kind: "sponsor",
@@ -191,6 +216,82 @@ roles:
         `expected these to be rejected together:\n${criteria}`,
       );
     }
+  });
+
+  it("scopes a contribution role to the repositories it names", () => {
+    const config = parseConfig(
+      `${MINIMAL}
+roles:
+  lsp:
+    name: Language Server
+    github:
+      merged_pr: true
+      repositories:
+        - vale-ls
+`,
+      {},
+    );
+
+    assert.deepEqual(config.roles[0]?.criterion, {
+      kind: "contribution",
+      minimumMergedPrs: 1,
+      repositories: ["vale-ls"],
+    });
+  });
+
+  it("accepts a third-party repository as a knowledge scope", () => {
+    const config = parseConfig(WITH_EXTERNAL, {});
+
+    assert.deepEqual(config.github.externalRepositories, ["redhat-documentation/vale-at-red-hat"]);
+    assert.deepEqual(config.roles[0]?.criterion, {
+      kind: "contribution",
+      minimumMergedPrs: 1,
+      repositories: ["redhat-documentation/vale-at-red-hat"],
+    });
+  });
+
+  it("rejects a scope naming a repository it does not track", () => {
+    assert.throws(
+      () =>
+        parseConfig(
+          `${MINIMAL}
+roles:
+  lsp:
+    name: Language Server
+    github:
+      merged_pr: true
+      repositories:
+        - not-tracked
+`,
+          {},
+        ),
+      /is not listed in github.repositories/,
+    );
+  });
+
+  it("rejects an empty repository scope rather than matching nothing", () => {
+    assert.throws(
+      () =>
+        parseConfig(
+          `${MINIMAL}
+roles:
+  lsp:
+    name: Language Server
+    github:
+      merged_pr: true
+      repositories: []
+`,
+          {},
+        ),
+      /lists no repositories/,
+    );
+  });
+
+  it("rejects an unqualified external repository", () => {
+    assert.throws(
+      () => parseConfig(WITH_EXTERNAL.replace("redhat-documentation/vale-at-red-hat", "just-a-name"), {}),
+      /owner\/name/,
+    );
   });
 
   it("requires a registry when a role is earned by publishing packages", () => {
