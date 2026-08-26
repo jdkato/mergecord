@@ -1,6 +1,7 @@
 import {
   ActionRowBuilder,
   ApplicationCommandType,
+  ChannelType,
   ContextMenuCommandBuilder,
   MessageFlags,
   ModalBuilder,
@@ -10,6 +11,7 @@ import {
   type GuildMember,
   type MessageContextMenuCommandInteraction,
   type ModalSubmitInteraction,
+  type TextBasedChannel,
 } from "discord.js";
 
 import {
@@ -220,10 +222,29 @@ export const showcaseModalHandler: ModalHandler = {
 
       await interaction.editReply(`Opened pull request #${pull.number}: ${pull.htmlUrl}`);
 
+      // Promotion state lives in the store, but only ephemeral replies surface
+      // it, which makes the showcase read like a second list to reconcile by
+      // hand. The visible reply and the tag keep the state on the post itself:
+      // untagged posts are candidates, tagged ones are on the site.
       const message = await interaction.channel?.messages.fetch(messageId).catch(() => null);
-      await message
+      const replied = await message
         ?.reply(`✨ Added to the showcase — pull request **#${pull.number}**: ${pull.htmlUrl}`)
-        .catch(() => null);
+        .then(() => true)
+        .catch(() => false);
+      if (message && !replied) {
+        log.warn(
+          "Could not reply in the promoted post's thread. " +
+            "The bot most likely lacks the Send Messages in Threads permission.",
+        );
+      }
+
+      try {
+        await tagPromotedThread(interaction.channel);
+      } catch (error) {
+        log.warn("Could not tag the promoted post", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
 
       log.info("Promoted a showcase post", { name: entry.name, pull: pull.number });
     } catch (error) {
@@ -261,6 +282,45 @@ function buildPullRequestBody(
     "",
     "The avatar is not included here; `script/adopters.mjs --sync` fetches it from the `github` field.",
   ].join("\n");
+}
+
+/** Forum tag marking a post that is on the website's adopters list. */
+export const PROMOTED_TAG_NAME = "On the website";
+
+/**
+ * Tags a promoted forum post so its status is visible while browsing.
+ *
+ * The tag is created on the forum the first time it is needed, moderated so
+ * that only people who can manage the forum apply it. Posts outside a forum,
+ * a forum already at Discord's twenty-tag limit, and a post already carrying
+ * five tags are all left alone — the promotion itself succeeded, and this is
+ * bookkeeping, not the point.
+ */
+export async function tagPromotedThread(channel: TextBasedChannel | null): Promise<boolean> {
+  if (!channel?.isThread()) return false;
+
+  const parent = channel.parent;
+  if (!parent || parent.type !== ChannelType.GuildForum) return false;
+
+  const byName = (candidate: { name: string }) =>
+    candidate.name.toLowerCase() === PROMOTED_TAG_NAME.toLowerCase();
+
+  let tag = parent.availableTags.find(byName);
+  if (!tag) {
+    if (parent.availableTags.length >= 20) return false;
+    const updated = await parent.setAvailableTags([
+      ...parent.availableTags,
+      { name: PROMOTED_TAG_NAME, moderated: true },
+    ]);
+    tag = updated.availableTags.find(byName);
+    if (!tag) return false;
+  }
+
+  if (channel.appliedTags.includes(tag.id)) return true;
+  if (channel.appliedTags.length >= 5) return false;
+
+  await channel.setAppliedTags([...channel.appliedTags, tag.id]);
+  return true;
 }
 
 export function slug(name: string): string {

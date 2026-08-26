@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { ChannelType } from "discord.js";
+import type { TextBasedChannel } from "discord.js";
 import { describe, it } from "node:test";
 
-import { firstUrl, slug, suggestContext } from "./showcase.js";
+import { firstUrl, PROMOTED_TAG_NAME, slug, suggestContext, tagPromotedThread } from "./showcase.js";
 
 describe("firstUrl", () => {
   it("finds the first https link in a message", () => {
@@ -72,5 +74,103 @@ describe("slug", () => {
   it("falls back rather than producing an empty branch name", () => {
     assert.equal(slug("!!!"), "adopter");
     assert.equal(slug(""), "adopter");
+  });
+});
+
+interface FakeForum {
+  type: ChannelType;
+  availableTags: { id: string; name: string; moderated?: boolean }[];
+  setAvailableTags(tags: { id?: string; name: string; moderated?: boolean }[]): Promise<FakeForum>;
+}
+
+/** Stand-in forum post; tagPromotedThread only reads tags and the parent. */
+function thread(options: {
+  parentType?: ChannelType;
+  availableTags?: { id: string; name: string }[];
+  appliedTags?: string[];
+}) {
+  const applied: string[][] = [];
+  const created: { name: string; moderated?: boolean }[][] = [];
+
+  const parent: FakeForum = {
+    type: options.parentType ?? ChannelType.GuildForum,
+    availableTags: options.availableTags ?? [],
+    async setAvailableTags(tags) {
+      created.push(tags.filter((tag) => !("id" in tag)) as { name: string }[]);
+      parent.availableTags = tags.map((tag, index) => ({
+        id: "id" in tag && tag.id ? tag.id : `new-${index}`,
+        name: tag.name,
+      }));
+      return parent;
+    },
+  };
+
+  const channel = {
+    isThread: () => true,
+    parent,
+    appliedTags: options.appliedTags ?? [],
+    async setAppliedTags(tags: string[]) {
+      applied.push(tags);
+    },
+  } as unknown as TextBasedChannel;
+
+  return { channel, applied, created };
+}
+
+describe("tagPromotedThread", () => {
+  it("applies an existing tag by name, case-insensitively", async () => {
+    const { channel, applied, created } = thread({
+      availableTags: [{ id: "t1", name: "on the WEBSITE" }],
+    });
+
+    assert.equal(await tagPromotedThread(channel), true);
+    assert.deepEqual(applied, [["t1"]]);
+    assert.deepEqual(created, []);
+  });
+
+  it("creates the tag on first use, moderated", async () => {
+    const { channel, applied, created } = thread({
+      availableTags: [{ id: "t1", name: "Question" }],
+    });
+
+    assert.equal(await tagPromotedThread(channel), true);
+    assert.deepEqual(created, [[{ name: PROMOTED_TAG_NAME, moderated: true }]]);
+    assert.equal(applied.length, 1);
+  });
+
+  it("is idempotent for a post already tagged", async () => {
+    const { channel, applied } = thread({
+      availableTags: [{ id: "t1", name: PROMOTED_TAG_NAME }],
+      appliedTags: ["t1"],
+    });
+
+    assert.equal(await tagPromotedThread(channel), true);
+    assert.deepEqual(applied, []);
+  });
+
+  it("never displaces tags on a post already carrying five", async () => {
+    const { channel, applied } = thread({
+      availableTags: [{ id: "t1", name: PROMOTED_TAG_NAME }],
+      appliedTags: ["a", "b", "c", "d", "e"],
+    });
+
+    assert.equal(await tagPromotedThread(channel), false);
+    assert.deepEqual(applied, []);
+  });
+
+  it("gives up quietly when the forum is at the tag limit", async () => {
+    const { channel, created } = thread({
+      availableTags: Array.from({ length: 20 }, (_, i) => ({ id: `t${i}`, name: `Tag ${i}` })),
+    });
+
+    assert.equal(await tagPromotedThread(channel), false);
+    assert.deepEqual(created, []);
+  });
+
+  it("leaves posts outside a forum alone", async () => {
+    const { channel } = thread({ parentType: ChannelType.GuildText });
+
+    assert.equal(await tagPromotedThread(channel), false);
+    assert.equal(await tagPromotedThread(null), false);
   });
 });
