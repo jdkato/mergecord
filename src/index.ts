@@ -6,6 +6,7 @@ import { ConfigError } from "./config/schema.js";
 import { createClient, registerInteractionHandler } from "./discord/client.js";
 import { getRoleResolver, type BotContext } from "./discord/context.js";
 import { GitHubClient } from "./github/client.js";
+import { updateDashboard } from "./dashboard/service.js";
 import { createHttpServer } from "./http/server.js";
 import { LinkingService } from "./identity/linking.js";
 import { reconcileAll } from "./jobs/reconcile.js";
@@ -126,6 +127,12 @@ async function onReady(ctx: BotContext): Promise<void> {
       intervalMs: ctx.config.schedule.releasesMs,
       runOnStart: true,
       run: () => pollReleases(ctx),
+    },
+    {
+      name: "dashboard",
+      intervalMs: ctx.config.schedule.dashboardMs,
+      runOnStart: true,
+      run: () => updateDashboard(ctx),
     },
   ]);
 }

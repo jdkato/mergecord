@@ -79,10 +79,34 @@ export const configSchema = z.object({
 
   roles: z.record(z.string().min(1), roleDefinition).default({}),
 
+  feed: z
+    .object({
+      /**
+       * Labels that make a merged pull request worth posting to the feed.
+       * Empty by default: the feed's value is what it leaves out, so a project
+       * has to opt in to significant-PR posts rather than opt out.
+       */
+      significant_pr_labels: z.array(z.string().min(1)).default([]),
+      /** Welcome new sponsors. Private sponsorships are never named. */
+      announce_new_sponsors: z.boolean().default(true),
+    })
+    .prefault({}),
+
+  dashboard: z
+    .object({
+      /**
+       * Label counted as "help wanted" on the dashboard. Projects that use a
+       * different label for contribution-ready issues can point this at it.
+       */
+      help_wanted_label: z.string().min(1).default("help wanted"),
+    })
+    .prefault({}),
+
   schedule: z
     .object({
       reconcile: durationString.default("1h"),
       releases: durationString.default("15m"),
+      dashboard: durationString.default("15m"),
     })
     .prefault({}),
 
@@ -131,7 +155,9 @@ export interface ForgecordConfig {
     channels: { releases?: string; projectFeed?: string; status?: string };
   };
   roles: RoleConfig[];
-  schedule: { reconcileMs: number; releasesMs: number };
+  feed: { significantPrLabels: string[]; announceNewSponsors: boolean };
+  dashboard: { helpWantedLabel: string };
+  schedule: { reconcileMs: number; releasesMs: number; dashboardMs: number };
   privacy: { publicSponsorAmounts: boolean };
 }
 
@@ -214,9 +240,16 @@ export function normalize(raw: RawConfig): ForgecordConfig {
       },
     },
     roles,
+    feed: {
+      // Compared case-insensitively; GitHub labels are not case-normalized.
+      significantPrLabels: raw.feed.significant_pr_labels.map((label) => label.toLowerCase()),
+      announceNewSponsors: raw.feed.announce_new_sponsors,
+    },
+    dashboard: { helpWantedLabel: raw.dashboard.help_wanted_label },
     schedule: {
       reconcileMs: parseDuration(raw.schedule.reconcile),
       releasesMs: parseDuration(raw.schedule.releases),
+      dashboardMs: parseDuration(raw.schedule.dashboard),
     },
     privacy: { publicSponsorAmounts: raw.privacy.public_sponsor_amounts },
   };

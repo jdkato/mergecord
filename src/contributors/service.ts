@@ -61,6 +61,17 @@ export function milestoneReached(total: number): number | null {
 }
 
 /**
+ * The next milestone above a total, or null once the last one is passed.
+ * Shown as encouragement, never as a ranking against anybody else.
+ */
+export function nextMilestone(total: number): number | null {
+  for (const milestone of MILESTONES) {
+    if (total < milestone) return milestone;
+  }
+  return null;
+}
+
+/**
  * Rebuilds contribution counts from merged pull requests. This is the
  * reconciliation path: it recomputes from GitHub rather than trusting
  * accumulated webhook state.

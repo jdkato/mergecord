@@ -1,6 +1,11 @@
 import { milestoneReached, recordMergedPullRequest } from "../contributors/service.js";
 import { fetchMember, resolveChannel, type BotContext } from "../discord/context.js";
-import { firstContributionEmbed, milestoneEmbed } from "../discord/embeds.js";
+import {
+  firstContributionEmbed,
+  milestoneEmbed,
+  newSponsorEmbed,
+  significantPullRequestEmbed,
+} from "../discord/embeds.js";
 import { announceRelease } from "../releases/service.js";
 import { reconcileMember } from "../jobs/reconcile.js";
 import { logger } from "../util/logger.js";
@@ -97,6 +102,8 @@ async function handleMergedPullRequest(
   const member = link ? await fetchMember(ctx, link.discordUserId) : null;
   const contributor = { login: event.author.login, mention: member ? member.toString() : null };
 
+  // At most one feed post per pull request, in descending order of interest.
+  // The feed earns its place by what it leaves out.
   if (isFirstContribution) {
     // Claim the first-contribution milestone so a redelivery cannot announce twice.
     if (await ctx.store.markMilestoneAnnounced(event.author.id, 1)) {
@@ -108,7 +115,23 @@ async function handleMergedPullRequest(
   const milestone = milestoneReached(total);
   if (milestone && milestone > 1 && (await ctx.store.markMilestoneAnnounced(event.author.id, milestone))) {
     await postToFeed(ctx, milestoneEmbed(ctx.config, contributor, milestone));
+    return;
   }
+
+  if (isSignificant(ctx, event.labels)) {
+    await postToFeed(ctx, significantPullRequestEmbed(ctx.config, contributor, event));
+  }
+}
+
+/**
+ * Whether a merged pull request is worth a feed post. Projects opt in by
+ * listing labels; with none configured, routine merges stay out of Discord.
+ */
+export function isSignificant(ctx: Pick<BotContext, "config">, labels: string[]): boolean {
+  const significant = ctx.config.feed.significantPrLabels;
+  if (significant.length === 0) return false;
+
+  return labels.some((label) => significant.includes(label.toLowerCase()));
 }
 
 async function handleSponsorship(
@@ -126,15 +149,42 @@ async function handleSponsorship(
     active: !ending && !event.isOneTime,
   });
 
-  if (!event.login) return;
+  const link = event.login ? await ctx.store.getLinkByGithubLogin(event.login) : null;
 
-  const link = await ctx.store.getLinkByGithubLogin(event.login);
-  if (!link) {
+  if (link) {
+    await reconcileMember(ctx, link.discordUserId);
+  } else {
     log.debug("Sponsorship changed for an unlinked GitHub account", { action: event.action });
+  }
+
+  await maybeWelcomeSponsor(ctx, event, link?.discordUserId ?? null);
+}
+
+async function maybeWelcomeSponsor(
+  ctx: BotContext,
+  event: Extract<WebhookEvent, { kind: "sponsorship" }>,
+  discordUserId: string | null,
+): Promise<void> {
+  if (!ctx.config.feed.announceNewSponsors) return;
+  // Only a sponsorship starting is worth welcoming.
+  if (event.action !== "created" || event.isOneTime || isSponsorshipEnding(event.action)) return;
+
+  if (!(await ctx.store.markSponsorAnnounced("github_sponsors", event.accountId))) {
+    log.debug("Sponsor already welcomed", { accountId: event.accountId });
     return;
   }
 
-  await reconcileMember(ctx, link.discordUserId);
+  // A private sponsorship is welcomed without naming anyone. Amounts are never
+  // shown for anybody, public or not.
+  const member = discordUserId && !event.isPrivate ? await fetchMember(ctx, discordUserId) : null;
+
+  await postToFeed(
+    ctx,
+    newSponsorEmbed(ctx.config, {
+      login: event.isPrivate ? null : event.login,
+      mention: member ? member.toString() : null,
+    }),
+  );
 }
 
 /**

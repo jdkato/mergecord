@@ -1,5 +1,6 @@
 import { SlashCommandBuilder, type ChatInputCommandInteraction } from "discord.js";
 
+import { gatherProjectStatus } from "../../dashboard/service.js";
 import type { BotContext } from "../context.js";
 import { issuesEmbed, projectEmbed, releaseEmbed, sponsorsEmbed } from "../embeds.js";
 import { loadSupporters } from "../../sponsors/service.js";
@@ -18,34 +19,9 @@ export const projectCommand: Command = {
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
     await interaction.deferReply();
 
-    const [stats, releases, contributors, sponsors] = await Promise.all([
-      ctx.github.getRepositoryStats(),
-      ctx.github.listRecentReleases(1),
-      ctx.store.countContributors(),
-      ctx.store.countActiveSponsors(),
-    ]);
-
-    // One entry per repository, newest release first.
-    const latestPerRepo = new Map<string, { repository: string; tagName: string; htmlUrl: string }>();
-    for (const release of releases) {
-      if (!latestPerRepo.has(release.repository)) {
-        latestPerRepo.set(release.repository, {
-          repository: release.repository,
-          tagName: release.tagName,
-          htmlUrl: release.htmlUrl,
-        });
-      }
-    }
-
-    const embed = projectEmbed(ctx.config, {
-      latestReleases: [...latestPerRepo.values()],
-      openIssues: stats.reduce((sum, repo) => sum + repo.openIssues, 0),
-      openPullRequests: stats.reduce((sum, repo) => sum + repo.openPullRequests, 0),
-      contributors,
-      sponsors,
-    });
-
-    await interaction.editReply({ embeds: [embed] });
+    // Same figures the persistent dashboard shows, so the two never disagree.
+    const status = await gatherProjectStatus(ctx);
+    await interaction.editReply({ embeds: [projectEmbed(ctx.config, status)] });
   },
 };
 

@@ -23,6 +23,10 @@ Discord a useful interface to the project itself.
   into a leaderboard.
 - **Answers questions about the project** from Discord: `/contributor`,
   `/project`, `/releases`, `/issues`, `/sponsors`.
+- **Maintains a live project dashboard** as a single message edited in place,
+  so status is always current without generating notifications.
+- **Curates a project feed** of things worth interrupting people for, and
+  nothing else.
 - **Reconciles everything periodically**, so a missed webhook repairs itself.
 
 Multi-repository projects are the default assumption. A contributor who opens
@@ -183,6 +187,23 @@ returns 503 rather than trusting them.
 several years of release history replayed into its channel, so the first
 release poll on a fresh database records what exists without announcing it.
 
+**The feed is opt-in, not opt-out.** Significant merged pull requests are
+matched by label, and the label list is empty by default. A feed that posts
+every merge is exactly what a curated feed exists to avoid, so a project has to
+say which merges matter. At most one feed post is made per pull request, in
+descending order of interest: first contribution, then milestone, then
+significance.
+
+**Sponsor privacy fails closed.** A sponsorship whose privacy level is anything
+other than an explicit `public` — including missing or unrecognized — is
+treated as private and welcomed without naming anyone. Guessing wrong in the
+other direction would expose someone who asked not to be named.
+
+**Tiers stack.** Someone giving $100/month holds both `Sponsor` and
+`Gold Sponsor`, because both criteria are satisfied and roles are evaluated
+independently. If you want highest-tier-only, that is a change to
+`decideRoles`, not a config option.
+
 ## Privacy
 
 - Sponsorship amounts are never displayed. They are stored only because tier
@@ -194,6 +215,19 @@ release poll on a fresh database records what exists without announcing it.
   and is then discarded — the bot stores a GitHub user ID, never a token.
 - Link URLs are delivered as ephemeral replies, since the URL authorizes a link
   to the person who invoked it.
+
+## The dashboard
+
+Point `discord.channels.status` at a channel and Forgecord keeps one message
+there up to date — latest release per repository, open issues and pull
+requests, help-wanted count, contributor and sponsor totals.
+
+The message is edited rather than reposted, so the channel stays quiet. The
+"last updated" line is a Discord relative timestamp, which keeps counting up in
+each viewer's own client, so the dashboard never looks stale between rewrites.
+
+If the message is deleted, or the status channel is pointed somewhere else, the
+bot notices and posts a replacement rather than silently stopping.
 
 ## Data storage
 
@@ -224,6 +258,7 @@ network access.
 src/
 ├── config/          YAML loading, validation, and normalization
 ├── contributors/    Contribution tracking and profiles
+├── dashboard/       Persistent project status message
 ├── discord/         Client, role decisions, embeds, commands
 ├── github/          REST and GraphQL clients, webhooks, event handling
 ├── http/            OAuth callback and webhook endpoint
@@ -238,10 +273,15 @@ src/
 
 ## Status
 
-The MVP is implemented: account linking, multi-repository configuration,
-automatic contributor roles, sponsor roles from both providers, release
-notifications, contributor profiles, and periodic reconciliation.
+**MVP** — account linking, multi-repository configuration, automatic
+contributor roles, sponsor roles from both providers, release notifications,
+contributor profiles, and periodic reconciliation.
 
-Not yet built: the persistent project dashboard, the curated project feed
-beyond first-contribution and milestone posts, showcase promotion,
-Discord-to-GitHub issue escalation, and office hours automation.
+**Phase 2** — first-contribution announcements, contribution milestones, the
+persistent project dashboard, issue discovery, release discussion threads,
+manual recognition for non-code contributions, the curated project feed, and
+richer contributor profiles.
+
+**Not yet built** — showcase promotion, Discord-to-GitHub issue escalation,
+GitHub Discussions integration, office hours automation, contributor
+onboarding, and additional funding or source-control providers.

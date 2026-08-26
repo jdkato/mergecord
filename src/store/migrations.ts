@@ -80,6 +80,27 @@ export const MIGRATIONS: string[] = [
     expires_at      INTEGER NOT NULL
   );
   `,
+
+  // 2 — durable key/value state, used by the persistent dashboard to remember
+  // which message it owns across restarts.
+  `
+  CREATE TABLE bot_state (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  `,
+
+  // 3 — feed announcement claims, so a redelivered sponsorship webhook cannot
+  // welcome the same sponsor twice.
+  `
+  CREATE TABLE announced_sponsors (
+    provider            TEXT NOT NULL,
+    provider_account_id TEXT NOT NULL,
+    announced_at        INTEGER NOT NULL,
+    PRIMARY KEY (provider, provider_account_id)
+  );
+  `,
 ];
 
 export function migrate(db: Database): number {

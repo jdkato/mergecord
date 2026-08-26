@@ -87,6 +87,11 @@ export interface Store {
 
   /* Announcements -------------------------------------------------------- */
   markMilestoneAnnounced(githubUserId: number, milestone: number): Promise<boolean>;
+  /**
+   * Claims a first welcome for a sponsor. Returns false if already welcomed,
+   * so a redelivered sponsorship webhook cannot post twice.
+   */
+  markSponsorAnnounced(provider: SponsorProvider, providerAccountId: string): Promise<boolean>;
   markReleaseAnnounced(repository: string, releaseId: number): Promise<boolean>;
   /**
    * Releases a release claim so a later poll can retry it. Used when the
@@ -104,6 +109,11 @@ export interface Store {
    * replaying a project's entire release history into Discord.
    */
   hasAnnouncedReleases(): Promise<boolean>;
+
+  /* Durable state -------------------------------------------------------- */
+  getState(key: string): Promise<string | null>;
+  setState(key: string, value: string): Promise<void>;
+  deleteState(key: string): Promise<void>;
 
   /* OAuth ---------------------------------------------------------------- */
   createOAuthState(state: OAuthState): Promise<void>;

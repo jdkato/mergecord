@@ -84,28 +84,81 @@ export function milestoneEmbed(
     .setTimestamp(new Date());
 }
 
-export function contributorEmbed(
+export function newSponsorEmbed(
   config: ForgecordConfig,
-  options: {
-    displayName: string;
-    githubLogin: string;
-    avatarUrl?: string | null;
-    profile: ContributorProfile | null;
-    roleNames: string[];
-    isSupporter: boolean;
-  },
+  sponsor: { login: string | null; mention: string | null },
 ): EmbedBuilder {
+  // A private sponsor is acknowledged without being identified, and no amount
+  // is shown for anyone.
+  const who = sponsor.mention ?? (sponsor.login ? `[@${sponsor.login}](https://github.com/${sponsor.login})` : null);
+
+  return new EmbedBuilder()
+    .setColor(COLORS.sponsor)
+    .setTitle("💜 New sponsor")
+    .setDescription(
+      who
+        ? `${who} is now supporting ${config.project.name}. Thank you!`
+        : `Someone new is supporting ${config.project.name}. Thank you!`,
+    )
+    .setFooter({ text: config.project.name })
+    .setTimestamp(new Date());
+}
+
+export function significantPullRequestEmbed(
+  config: ForgecordConfig,
+  contributor: { login: string; mention: string | null },
+  pr: { repository: string; number: number; title: string; htmlUrl: string; labels: string[] },
+): EmbedBuilder {
+  const who = contributor.mention ?? `\`@${contributor.login}\``;
+
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.release)
+    .setTitle("🔧 Merged")
+    .setDescription(
+      `**[\`${pr.repository}\` #${pr.number} — ${truncate(pr.title, 160)}](${pr.htmlUrl})**\n\nby ${who}`,
+    )
+    .setFooter({ text: config.project.name })
+    .setTimestamp(new Date());
+
+  if (pr.labels.length > 0) {
+    embed.addFields({ name: "Labels", value: truncate(pr.labels.join(", "), FIELD_VALUE_LIMIT) });
+  }
+
+  return embed;
+}
+
+export interface ContributorView {
+  displayName: string;
+  /** Null when the person has been recognized without linking GitHub. */
+  githubLogin: string | null;
+  avatarUrl?: string | null;
+  profile: ContributorProfile | null;
+  roleNames: string[];
+  isSupporter: boolean;
+  /** Next contribution milestone, shown as encouragement rather than ranking. */
+  nextMilestone?: number | null;
+  /** Why a maintainer recognized this person, for work GitHub cannot count. */
+  recognitions?: string[];
+}
+
+export function contributorEmbed(config: ForgecordConfig, options: ContributorView): EmbedBuilder {
   const embed = new EmbedBuilder()
     .setColor(COLORS.contributor)
     .setTitle(options.displayName)
-    .setURL(`https://github.com/${options.githubLogin}`)
     .setFooter({ text: config.project.name });
 
+  if (options.githubLogin) embed.setURL(`https://github.com/${options.githubLogin}`);
   if (options.avatarUrl) embed.setThumbnail(options.avatarUrl);
 
-  const fields: APIEmbedField[] = [
-    { name: "GitHub", value: `[@${options.githubLogin}](https://github.com/${options.githubLogin})`, inline: true },
-  ];
+  const fields: APIEmbedField[] = [];
+
+  if (options.githubLogin) {
+    fields.push({
+      name: "GitHub",
+      value: `[@${options.githubLogin}](https://github.com/${options.githubLogin})`,
+      inline: true,
+    });
+  }
 
   if (options.profile?.contributorSince) {
     fields.push({
@@ -125,8 +178,26 @@ export function contributorEmbed(
     });
   }
 
+  if (options.profile && options.nextMilestone) {
+    const remaining = options.nextMilestone - options.profile.totalContributions;
+    fields.push({
+      name: "Next milestone",
+      value: `${remaining} more to reach ${options.nextMilestone}`,
+      inline: true,
+    });
+  }
+
   if (options.roleNames.length > 0) {
     fields.push({ name: "Roles", value: truncate(options.roleNames.join("\n"), FIELD_VALUE_LIMIT) });
+  }
+
+  // Work a maintainer recognized by hand: documentation, triage, design,
+  // testing, community support. None of it shows up in a pull request count.
+  if (options.recognitions && options.recognitions.length > 0) {
+    fields.push({
+      name: "Recognized for",
+      value: truncate(options.recognitions.map((reason) => `• ${reason}`).join("\n"), FIELD_VALUE_LIMIT),
+    });
   }
 
   // Sponsorship is acknowledged, never quantified. Amounts drive role
@@ -135,7 +206,7 @@ export function contributorEmbed(
     fields.push({ name: "Support", value: `Supports ${config.project.name} 💜` });
   }
 
-  if (!options.profile && !options.isSupporter) {
+  if (!options.profile && !options.isSupporter && fields.length === 0) {
     embed.setDescription("No merged contributions recorded yet — that just means there is room to start.");
   }
 
@@ -195,20 +266,22 @@ export function sponsorsEmbed(
   return embed.setDescription(description.join("\n"));
 }
 
-export function projectEmbed(
-  config: ForgecordConfig,
-  options: {
-    latestReleases: { repository: string; tagName: string; htmlUrl: string }[];
-    openIssues: number;
-    openPullRequests: number;
-    contributors: number;
-    sponsors: number;
-  },
-): EmbedBuilder {
+export interface ProjectStatus {
+  latestReleases: { repository: string; tagName: string; htmlUrl: string }[];
+  openIssues: number;
+  openPullRequests: number;
+  helpWanted: number;
+  contributors: number;
+  sponsors: number;
+  /** When the figures were gathered. Rendered as a self-updating timestamp. */
+  updatedAt: Date;
+}
+
+export function projectEmbed(config: ForgecordConfig, options: ProjectStatus): EmbedBuilder {
   const embed = new EmbedBuilder()
     .setColor(COLORS.info)
     .setTitle(`${config.project.name} — project status`)
-    .setTimestamp(new Date())
+    .setTimestamp(options.updatedAt)
     .setFooter({ text: config.project.name });
 
   if (config.project.url) embed.setURL(config.project.url);
@@ -223,7 +296,11 @@ export function projectEmbed(
   embed.addFields(
     {
       name: "Development",
-      value: `Open issues: **${options.openIssues}**\nOpen PRs: **${options.openPullRequests}**`,
+      value: [
+        `Open issues: **${options.openIssues}**`,
+        `Open PRs: **${options.openPullRequests}**`,
+        `Help wanted: **${options.helpWanted}**`,
+      ].join("\n"),
       inline: true,
     },
     {
@@ -233,7 +310,14 @@ export function projectEmbed(
     },
   );
 
-  return embed;
+  // A Discord relative timestamp keeps counting up in each viewer's client, so
+  // a dashboard that is only rewritten every few minutes never looks stale.
+  return embed.setDescription(`Last updated ${relativeTimestamp(options.updatedAt)}`);
+}
+
+/** Discord renders `<t:seconds:R>` as a live relative time, in local format. */
+export function relativeTimestamp(date: Date): string {
+  return `<t:${Math.floor(date.getTime() / 1000)}:R>`;
 }
 
 function formatMonth(date: Date): string {

@@ -43,6 +43,7 @@ export interface PullRequestMergedEvent {
   title: string;
   htmlUrl: string;
   mergedAt: Date;
+  labels: string[];
   author: { id: number; login: string } | null;
 }
 
@@ -53,6 +54,8 @@ export interface SponsorshipEvent {
   login: string | null;
   monthlyAmountCents: number;
   isOneTime: boolean;
+  /** Private sponsorships still grant roles, but are never named publicly. */
+  isPrivate: boolean;
 }
 
 export type WebhookEvent = ReleaseEvent | PullRequestMergedEvent | SponsorshipEvent;
@@ -96,6 +99,13 @@ export function parseEvent(eventName: string, payload: unknown): WebhookEvent | 
         title: String(pr.title),
         htmlUrl: String(pr.html_url),
         mergedAt: new Date(pr.merged_at),
+        labels: Array.isArray(pr.labels)
+          ? pr.labels
+              .map((label: unknown) =>
+                typeof label === "string" ? label : String((label as { name?: string })?.name ?? ""),
+              )
+              .filter((name: string) => name.length > 0)
+          : [],
         author: pr.user ? { id: Number(pr.user.id), login: String(pr.user.login) } : null,
       };
     }
@@ -111,6 +121,8 @@ export function parseEvent(eventName: string, payload: unknown): WebhookEvent | 
         login: sponsorship.sponsor.login ? String(sponsorship.sponsor.login) : null,
         monthlyAmountCents: Number(sponsorship.tier?.monthly_price_in_cents ?? 0),
         isOneTime: Boolean(sponsorship.tier?.is_one_time),
+        // Anything other than an explicit "public" is treated as private.
+        isPrivate: String(sponsorship.privacy_level ?? "private").toLowerCase() !== "public",
       };
     }
 

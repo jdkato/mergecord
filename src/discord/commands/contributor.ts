@@ -1,6 +1,6 @@
 import { MessageFlags, SlashCommandBuilder, type ChatInputCommandInteraction } from "discord.js";
 
-import { getProfile } from "../../contributors/service.js";
+import { getProfile, nextMilestone } from "../../contributors/service.js";
 import { loadSupporters } from "../../sponsors/service.js";
 import type { BotContext } from "../context.js";
 import { getRoleResolver } from "../context.js";
@@ -28,20 +28,13 @@ export const contributorCommand: Command = {
 
     const link = await ctx.store.getLinkByDiscordId(target.id);
 
-    if (!link) {
-      await interaction.editReply({
-        content: isSelf
-          ? "You have not linked a GitHub account yet. Run `/link github` to connect one."
-          : `**${target.displayName}** has not linked a GitHub account.`,
-      });
-      return;
-    }
-
-    const [profile, supporters, resolver] = await Promise.all([
-      getProfile(ctx.store, link.githubUserId),
+    const [supporters, resolver, grants] = await Promise.all([
       loadSupporters(ctx.store),
       getRoleResolver(ctx),
+      ctx.store.listManualGrants(target.id),
     ]);
+
+    const profile = link ? await getProfile(ctx.store, link.githubUserId) : null;
 
     const member = await interaction.guild?.members.fetch(target.id).catch(() => null);
     const roleNames = member
@@ -51,16 +44,38 @@ export const contributorCommand: Command = {
           .sort()
       : [];
 
+    const recognitions = grants
+      .map((grant) => grant.reason)
+      .filter((reason): reason is string => Boolean(reason?.trim()));
+
+    // Someone recognized for documentation, triage, or community work may
+    // never have linked GitHub. They still have a profile worth showing.
+    if (!link && roleNames.length === 0 && recognitions.length === 0) {
+      await interaction.editReply({
+        content: isSelf
+          ? "You have not linked a GitHub account yet. Run `/link github` to connect one."
+          : `**${target.displayName}** has not linked a GitHub account.`,
+      });
+      return;
+    }
+
     const embed = contributorEmbed(ctx.config, {
       displayName: member?.displayName ?? target.displayName,
-      githubLogin: link.githubLogin,
+      githubLogin: link?.githubLogin ?? null,
       avatarUrl: target.displayAvatarURL(),
       profile,
       roleNames,
-      isSupporter: supporters.has(link.githubLogin.toLowerCase()),
+      isSupporter: link ? supporters.has(link.githubLogin.toLowerCase()) : false,
+      nextMilestone: profile ? nextMilestone(profile.totalContributions) : null,
+      recognitions,
     });
 
-    await interaction.editReply({ embeds: [embed] });
+    const notice =
+      !link && isSelf
+        ? "\n\n_Link your GitHub account with `/link github` to include your contributions here._"
+        : "";
+
+    await interaction.editReply({ embeds: [embed], ...(notice ? { content: notice.trim() } : {}) });
   },
 };
 

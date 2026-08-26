@@ -362,6 +362,20 @@ export class SqliteStore implements Store {
     return result.changes > 0;
   }
 
+  async markSponsorAnnounced(
+    provider: SponsorProvider,
+    providerAccountId: string,
+  ): Promise<boolean> {
+    const result = this.db
+      .prepare(
+        `INSERT INTO announced_sponsors (provider, provider_account_id, announced_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT (provider, provider_account_id) DO NOTHING`,
+      )
+      .run(provider, providerAccountId, toEpoch(new Date()));
+    return result.changes > 0;
+  }
+
   async unmarkReleaseAnnounced(repository: string, releaseId: number): Promise<void> {
     this.db
       .prepare("DELETE FROM announced_releases WHERE repository = ? AND release_id = ?")
@@ -384,6 +398,29 @@ export class SqliteStore implements Store {
       .prepare("SELECT EXISTS (SELECT 1 FROM announced_releases) AS present")
       .get() as { present: number };
     return row.present === 1;
+  }
+
+  /* Durable state -------------------------------------------------------- */
+
+  async getState(key: string): Promise<string | null> {
+    const row = this.db.prepare("SELECT value FROM bot_state WHERE key = ?").get(key) as
+      | { value: string }
+      | undefined;
+    return row?.value ?? null;
+  }
+
+  async setState(key: string, value: string): Promise<void> {
+    this.db
+      .prepare(
+        `INSERT INTO bot_state (key, value, updated_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      )
+      .run(key, value, toEpoch(new Date()));
+  }
+
+  async deleteState(key: string): Promise<void> {
+    this.db.prepare("DELETE FROM bot_state WHERE key = ?").run(key);
   }
 
   /* OAuth ---------------------------------------------------------------- */
