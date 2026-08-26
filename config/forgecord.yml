@@ -1,0 +1,209 @@
+# Forgecord configuration for the Vale community server.
+#
+# This file is meant to be committed. Secrets are read from the environment
+# instead (see .env.example), so nothing here is sensitive.
+#
+# Any string may reference an environment variable as ${VAR} or ${VAR:-default}.
+
+project:
+  name: Vale
+  url: https://vale.sh
+
+github:
+  organization: vale-cli
+
+  # Contributions across every repository listed here roll up into one
+  # contributor profile, and releases from all of them flow into one channel.
+  repositories:
+    - vale
+    - vale-ls
+    - vale-action
+
+  # Repositories outside the organization, tracked so that work on the wider
+  # ecosystem can earn a knowledge role. Contributions here never count
+  # towards project contribution totals or the Contributor role.
+  external_repositories:
+    - redhat-documentation/vale-at-red-hat
+
+opencollective:
+  slug: vale
+
+discord:
+  guild_id: "${DISCORD_GUILD_ID}"
+
+  # Channels may be given as names or IDs. Omit any you do not want used.
+  channels:
+    releases: releases
+    project_feed: project-feed
+
+    # A single message here is edited in place to act as a live dashboard.
+    status: project-status
+
+# Roles are a map of your own keys to how each is earned. Discord role names
+# are matched case-insensitively; /setup create:true makes any that are
+# missing, positioned below the bot's own role.
+roles:
+  # Awarded automatically once a pull request is merged in any configured
+  # repository. Permanent by default: contribution history does not expire.
+  contributor:
+    name: Contributor
+    color: "#57F287"
+    hoist: true
+    github:
+      merged_pr: true
+      minimum_merged_prs: 1
+
+  # Active recurring sponsorship through either provider. Revoked
+  # automatically when the sponsorship lapses.
+  sponsor:
+    name: Sponsor
+    color: "#EB459E"
+    hoist: true
+    github_sponsors: true
+    open_collective: true
+
+  # Tiers stack: someone giving 100 a month holds both Sponsor and
+  # Gold Sponsor, since both criteria are satisfied.
+  gold_sponsor:
+    name: Gold Sponsor
+    color: "#FEE75C"
+    hoist: true
+    github_sponsors: true
+    open_collective: true
+    minimum_monthly: 100
+
+  # Scoped to one repository, so it marks where somebody has worked rather
+  # than recognizing them for contributing generally. Deliberately not
+  # hoisted: area roles with their own member-list sections turn the sidebar
+  # into a directory nobody reads.
+  language_server:
+    name: Language Server
+    github:
+      merged_pr: true
+      repositories:
+        - vale-ls
+
+  ecosystem:
+    name: Ecosystem
+    github:
+      merged_pr: true
+      repositories:
+        - redhat-documentation/vale-at-red-hat
+
+  # Maintainer-assigned only. Reconciliation never adds or removes these on
+  # its own; use /recognize and /unrecognize.
+  maintainer:
+    name: Maintainer
+    color: "#5865F2"
+    hoist: true
+    manual: true
+
+  # Awarded automatically to anyone publishing a package listed in the
+  # registry below. Permanent by default, like contribution roles.
+  package_author:
+    name: Package Author
+    packages: true
+    minimum_packages: 1
+
+  community_helper:
+    name: Community Helper
+    manual: true
+
+# Lets maintainers fold a good Discord answer back into the docs FAQ as a
+# pull request. Needs a GITHUB_TOKEN with write access.
+faq:
+  repository: vale.sh
+  path: docs/guides/faq.md
+  allowed_roles:
+    - Maintainer
+  branch_prefix: faq/
+
+onboarding:
+  # Linked from /contribute.
+  contributing_url: https://github.com/vale-cli/vale/blob/v3/.github/CONTRIBUTING.md
+
+  # Tried in order, most welcoming first.
+  good_first_issue_labels:
+    - good first issue
+    - help wanted
+
+  # Greet new members here. Leave unset for no greeting at all — a bot that
+  # messages every arrival is a bot people mute. Enabling this also requires
+  # Server Members Intent in the developer portal.
+  # welcome_channel: welcome
+
+# Lets maintainers promote a #showcase post into a pull request adding an
+# entry to the site's adopters list. Needs a GITHUB_TOKEN with write access.
+showcase:
+  repository: vale.sh
+  path: src/lib/data/adopters.json
+  categories:
+    - Cloud & infrastructure
+    - Community & services
+    - Data & observability
+    - Developer tools
+    - Enterprise
+    - Open source
+  allowed_roles:
+    - Maintainer
+  branch_prefix: showcase/
+
+# Publishes the project's events as native Discord scheduled events.
+# Needs the Manage Events permission.
+events:
+  repository: vale.sh
+  path: src/lib/data/events.json
+  default_duration_minutes: 60
+
+# Enables /packages, awards the Package Author role automatically, and
+# announces newly listed packages in the feed.
+packages:
+  repository: packages
+  path: library.json
+  exclude_owners:
+    - vale-cli
+    - errata-ai
+
+# Enables /docs, which searches the project documentation from Discord.
+# Uncomment once GITBOOK_TOKEN and GITBOOK_SPACE_ID are set in the
+# environment — an empty reference is a startup error.
+# gitbook:
+#   space_id: "${GITBOOK_SPACE_ID}"
+#
+#   # The published documentation site — docs.vale.sh, not vale.sh, or the
+#   # result links 404.
+#   site_url: https://docs.vale.sh
+
+escalation:
+  # Turning a Discord message into a GitHub issue is the one thing Forgecord
+  # writes to GitHub, so it needs a GITHUB_TOKEN with issue write access.
+  default_repository: vale
+  allowed_roles:
+    - Maintainer
+  labels:
+    - from-discord
+  link_back: true
+
+feed:
+  # Merged pull requests carrying any of these labels get a post in the
+  # project feed. Opt-in: routine merges should not reach Discord.
+  significant_pr_labels: []
+  #   - breaking-change
+  #   - enhancement
+
+  # Welcome new sponsors in the feed. Private sponsorships are acknowledged
+  # without naming anyone, and amounts are never shown.
+  announce_new_sponsors: true
+
+dashboard:
+  help_wanted_label: help wanted
+
+schedule:
+  reconcile: 1h
+  releases: 15m
+  events: 1h
+  dashboard: 15m
+
+privacy:
+  # Sponsorship amounts are never displayed while this is false.
+  public_sponsor_amounts: false

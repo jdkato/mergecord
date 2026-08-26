@@ -33,11 +33,16 @@ Still in the portal: **OAuth2** → **URL Generator**.
 
 - Scopes: tick `bot` and `applications.commands`
 - Bot permissions: tick **Manage Roles**, **Send Messages**, **Embed Links**,
-  **Create Public Threads**, **Manage Threads**, and **Manage Channels**
+  **Create Public Threads**, **Manage Threads**, **Manage Channels**, and
+  **Manage Events**
 
 > **Manage Channels** is only used by `/setup create:true`, which creates the
 > channels your config names. Leave it off if you would rather make them
 > yourself; `/setup` still tells you which are missing.
+>
+> **Manage Events** is only used if you sync project events into Discord
+> (Stage 6). Ticking it now saves a re-invite later; if you leave it off and
+> enable `events` anyway, the bot warns at startup and `/setup` flags it.
 
 Open the generated URL, pick your server, authorize.
 
