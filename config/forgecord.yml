@@ -26,8 +26,10 @@ github:
   # Repositories outside the organization, tracked so that work on the wider
   # ecosystem can earn a knowledge role. Contributions here never count
   # towards project contribution totals or the Contributor role.
+  # Flagship ecosystem tools. Styles are deliberately not listed here: the
+  # package registry already recognizes their authors, and singling one style
+  # out of the many on the vale-linter-style topic privileges it.
   external_repositories:
-    - redhat-documentation/vale-at-red-hat
     - ChrisChinchilla/vale-vscode
 
 opencollective:
@@ -93,7 +95,6 @@ roles:
     github:
       merged_pr: true
       repositories:
-        - redhat-documentation/vale-at-red-hat
         - ChrisChinchilla/vale-vscode
 
   # Maintainer-assigned only. Reconciliation never adds or removes these on
