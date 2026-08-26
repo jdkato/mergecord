@@ -1,4 +1,13 @@
-import { EmbedBuilder, type APIEmbedField } from "discord.js";
+import {
+  ButtonBuilder,
+  ButtonStyle,
+  ContainerBuilder,
+  EmbedBuilder,
+  SectionBuilder,
+  SeparatorBuilder,
+  TextDisplayBuilder,
+  type APIEmbedField,
+} from "discord.js";
 
 import type { ForgecordConfig } from "../config/schema.js";
 import type { ContributorProfile } from "../contributors/service.js";
@@ -464,6 +473,8 @@ export interface ProjectStatus {
   recentIssues: { opened: number; closed: number };
   contributors: number;
   sponsors: number;
+  /** Followers of the sponsors account on GitHub. */
+  followers: number;
   /** Curated registry entries. */
   packages: number;
   /** Repositories carrying the discovery topic. */
@@ -472,24 +483,36 @@ export interface ProjectStatus {
   updatedAt: Date;
 }
 
-export function projectEmbed(config: ForgecordConfig, options: ProjectStatus): EmbedBuilder {
-  const embed = new EmbedBuilder()
-    .setColor(COLORS.info)
-    .setTitle(`${config.project.name} — project status`)
-    .setTimestamp(options.updatedAt)
-    .setFooter({ text: config.project.name });
+/**
+ * The project status as a Components V2 container.
+ *
+ * The dashboard was an embed for most of its life; the container layout
+ * earns its keep with separators between the groups and link buttons beside
+ * them, neither of which an embed can hold.
+ */
+export function projectStatusView(config: ForgecordConfig, options: ProjectStatus): ContainerBuilder {
+  const container = new ContainerBuilder().setAccentColor(COLORS.info);
 
-  if (config.project.url) embed.setURL(config.project.url);
+  const title = config.project.url
+    ? `## [${config.project.name} — project status](${config.project.url})`
+    : `## ${config.project.name} — project status`;
+  container.addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(`${title}\nLast updated ${relativeTimestamp(options.updatedAt)}`),
+  );
 
   if (options.latestReleases.length > 0) {
     const lines = options.latestReleases.map((release) => {
       const link = `\`${release.repository}\` [${release.tagName}](${release.htmlUrl})`;
       return release.publishedAt ? `${link} — ${relativeTimestamp(release.publishedAt)}` : link;
     });
-    embed.addFields({ name: "Latest releases", value: truncate(lines.join("\n"), FIELD_VALUE_LIMIT) });
+    container.addSeparatorComponents(new SeparatorBuilder());
+    container.addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(truncate(`### Latest releases\n${lines.join("\n")}`, FIELD_VALUE_LIMIT)),
+    );
   }
 
   const development = [
+    "### Development",
     `Open issues: **${options.openIssues}**`,
     `Open PRs: **${options.openPullRequests}**`,
     `Stars: **${options.stars}**`,
@@ -500,25 +523,41 @@ export function projectEmbed(config: ForgecordConfig, options: ProjectStatus): E
     development.push(`Recent issues resolved: **${rate}%**`);
   }
 
-  embed.addFields(
-    { name: "Development", value: development.join("\n"), inline: true },
-    {
-      name: "Community",
-      value: `Contributors: **${options.contributors}**\nSponsors: **${options.sponsors}**`,
-      inline: true,
-    },
+  container.addSeparatorComponents(new SeparatorBuilder());
+  container.addSectionComponents(
+    new SectionBuilder()
+      .addTextDisplayComponents(new TextDisplayBuilder().setContent(development.join("\n")))
+      .setButtonAccessory(linkButton("Issues", `https://github.com/${config.github.organization}/${config.github.repositories[0]}/issues`)),
+  );
+
+  const community = [
+    "### Community",
+    `Contributors: **${options.contributors}**`,
+    `Sponsors: **${options.sponsors}**`,
+    `Followers: **${options.followers}**`,
+  ];
+  container.addSeparatorComponents(new SeparatorBuilder());
+  container.addSectionComponents(
+    new SectionBuilder()
+      .addTextDisplayComponents(new TextDisplayBuilder().setContent(community.join("\n")))
+      .setButtonAccessory(
+        linkButton("Sponsor", `https://github.com/sponsors/${config.github.sponsorsAccount}`),
+      ),
   );
 
   if (options.packages > 0 || options.styleRepos > 0) {
-    const ecosystem: string[] = [];
+    const ecosystem = ["### Ecosystem"];
     if (options.packages > 0) ecosystem.push(`Packages: **${options.packages}**`);
     if (options.styleRepos > 0) ecosystem.push(`Style repos: **${options.styleRepos}**`);
-    embed.addFields({ name: "Ecosystem", value: ecosystem.join("\n"), inline: true });
+    container.addSeparatorComponents(new SeparatorBuilder());
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(ecosystem.join("\n")));
   }
 
-  // A Discord relative timestamp keeps counting up in each viewer's client, so
-  // a dashboard that is only rewritten every few minutes never looks stale.
-  return embed.setDescription(`Last updated ${relativeTimestamp(options.updatedAt)}`);
+  return container;
+}
+
+function linkButton(label: string, url: string): ButtonBuilder {
+  return new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(label).setURL(url);
 }
 
 /** Discord renders `<t:seconds:R>` as a live relative time, in local format. */

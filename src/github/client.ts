@@ -137,6 +137,12 @@ export class GitHubClient {
     return data.login;
   }
 
+  /** Followers of the sponsors account — the project's public face on GitHub. */
+  async getFollowerCount(): Promise<number> {
+    const { data } = await this.rest.users.getByUsername({ username: this.sponsorsLogin });
+    return data.followers;
+  }
+
   /**
    * Of the issues opened in the recent window, how many are already closed.
    *

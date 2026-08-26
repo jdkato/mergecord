@@ -1,7 +1,7 @@
-import type { Message } from "discord.js";
+import { MessageFlags, type Message } from "discord.js";
 
 import { resolveChannel, type BotContext } from "../discord/context.js";
-import { projectEmbed, type ProjectStatus } from "../discord/embeds.js";
+import { projectStatusView, type ProjectStatus } from "../discord/embeds.js";
 import { logger } from "../util/logger.js";
 
 /**
@@ -19,10 +19,11 @@ const STATE_KEY = "dashboard:message";
 
 /** Gathers the figures shown on the dashboard and by `/project`. */
 export async function gatherProjectStatus(ctx: BotContext): Promise<ProjectStatus> {
-  const [stats, releases, recentIssues, contributors, sponsors, packages, styleRepos] = await Promise.all([
+  const [stats, releases, recentIssues, followers, contributors, sponsors, packages, styleRepos] = await Promise.all([
     ctx.github.getRepositoryStats(),
     ctx.github.listRecentReleases(1),
     ctx.github.recentIssueResolution(90),
+    ctx.github.getFollowerCount(),
     ctx.store.countContributors(),
     ctx.store.countActiveSponsors(),
     ctx.store.countPackages(),
@@ -49,6 +50,7 @@ export async function gatherProjectStatus(ctx: BotContext): Promise<ProjectStatu
     openPullRequests: stats.reduce((sum, repo) => sum + repo.openPullRequests, 0),
     stars: stats.reduce((sum, repo) => sum + repo.stars, 0),
     recentIssues,
+    followers,
     contributors,
     sponsors,
     packages,
@@ -72,13 +74,19 @@ export async function updateDashboard(ctx: BotContext): Promise<"edited" | "crea
   }
 
   const status = await gatherProjectStatus(ctx);
-  const embed = projectEmbed(ctx.config, status);
+  // Clearing embeds in the same edit is what lets an embed-era message
+  // convert: the flag cannot coexist with embeds or content.
+  const payload = {
+    components: [projectStatusView(ctx.config, status)],
+    flags: MessageFlags.IsComponentsV2 as const,
+    embeds: [],
+  };
 
   const existing = await findOwnedMessage(ctx, channel.id);
 
   if (existing) {
     try {
-      await existing.edit({ embeds: [embed] });
+      await existing.edit(payload);
       return "edited";
     } catch (error) {
       // Most likely deleted between the fetch and the edit; fall through and
@@ -89,7 +97,7 @@ export async function updateDashboard(ctx: BotContext): Promise<"edited" | "crea
     }
   }
 
-  const message = await channel.send({ embeds: [embed] });
+  const message = await channel.send(payload);
   await ctx.store.setState(STATE_KEY, `${channel.id}:${message.id}`);
 
   log.info("Posted a new dashboard message", { channel: channel.id, message: message.id });

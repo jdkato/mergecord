@@ -1,8 +1,8 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from "discord.js";
+import { MessageFlags, SlashCommandBuilder, type ChatInputCommandInteraction } from "discord.js";
 
 import { gatherProjectStatus } from "../../dashboard/service.js";
 import type { BotContext } from "../context.js";
-import { issuesEmbed, projectEmbed, releaseEmbed, sponsorsEmbed } from "../embeds.js";
+import { issuesEmbed, projectStatusView, releaseEmbed, sponsorsEmbed } from "../embeds.js";
 import { loadSupporters } from "../../sponsors/service.js";
 import type { Command } from "./types.js";
 
@@ -22,7 +22,10 @@ export const projectCommand: Command = {
 
     // Same figures the persistent dashboard shows, so the two never disagree.
     const status = await gatherProjectStatus(ctx);
-    await interaction.editReply({ embeds: [projectEmbed(ctx.config, status)] });
+    await interaction.editReply({
+      components: [projectStatusView(ctx.config, status)],
+      flags: MessageFlags.IsComponentsV2,
+    });
   },
 };
 
