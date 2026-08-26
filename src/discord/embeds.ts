@@ -456,12 +456,18 @@ export function sponsorsEmbed(
 }
 
 export interface ProjectStatus {
-  latestReleases: { repository: string; tagName: string; htmlUrl: string }[];
+  latestReleases: { repository: string; tagName: string; htmlUrl: string; publishedAt: Date | null }[];
   openIssues: number;
   openPullRequests: number;
-  helpWanted: number;
+  stars: number;
+  /** Median days from open to close over the recent window, null with no data. */
+  issueTurnaroundDays: number | null;
   contributors: number;
   sponsors: number;
+  /** Curated registry entries. */
+  packages: number;
+  /** Repositories carrying the discovery topic. */
+  styleRepos: number;
   /** When the figures were gathered. Rendered as a self-updating timestamp. */
   updatedAt: Date;
 }
@@ -476,28 +482,37 @@ export function projectEmbed(config: ForgecordConfig, options: ProjectStatus): E
   if (config.project.url) embed.setURL(config.project.url);
 
   if (options.latestReleases.length > 0) {
-    const lines = options.latestReleases.map(
-      (release) => `\`${release.repository}\` [${release.tagName}](${release.htmlUrl})`,
-    );
+    const lines = options.latestReleases.map((release) => {
+      const link = `\`${release.repository}\` [${release.tagName}](${release.htmlUrl})`;
+      return release.publishedAt ? `${link} — ${relativeTimestamp(release.publishedAt)}` : link;
+    });
     embed.addFields({ name: "Latest releases", value: truncate(lines.join("\n"), FIELD_VALUE_LIMIT) });
   }
 
+  const development = [
+    `Open issues: **${options.openIssues}**`,
+    `Open PRs: **${options.openPullRequests}**`,
+    `Stars: **${options.stars}**`,
+  ];
+  if (options.issueTurnaroundDays !== null) {
+    development.push(`Issue turnaround: **${formatDays(options.issueTurnaroundDays)}**`);
+  }
+
   embed.addFields(
-    {
-      name: "Development",
-      value: [
-        `Open issues: **${options.openIssues}**`,
-        `Open PRs: **${options.openPullRequests}**`,
-        `Help wanted: **${options.helpWanted}**`,
-      ].join("\n"),
-      inline: true,
-    },
+    { name: "Development", value: development.join("\n"), inline: true },
     {
       name: "Community",
       value: `Contributors: **${options.contributors}**\nSponsors: **${options.sponsors}**`,
       inline: true,
     },
   );
+
+  if (options.packages > 0 || options.styleRepos > 0) {
+    const ecosystem: string[] = [];
+    if (options.packages > 0) ecosystem.push(`Packages: **${options.packages}**`);
+    if (options.styleRepos > 0) ecosystem.push(`Style repos: **${options.styleRepos}**`);
+    embed.addFields({ name: "Ecosystem", value: ecosystem.join("\n"), inline: true });
+  }
 
   // A Discord relative timestamp keeps counting up in each viewer's client, so
   // a dashboard that is only rewritten every few minutes never looks stale.
@@ -507,6 +522,13 @@ export function projectEmbed(config: ForgecordConfig, options: ProjectStatus): E
 /** Discord renders `<t:seconds:R>` as a live relative time, in local format. */
 export function relativeTimestamp(date: Date): string {
   return `<t:${Math.floor(date.getTime() / 1000)}:R>`;
+}
+
+/** "~4 days", "~1 day", or "under a day" — no more precision than a median has. */
+export function formatDays(days: number): string {
+  const rounded = Math.round(days);
+  if (rounded < 1) return "under a day";
+  return rounded === 1 ? "~1 day" : `~${rounded} days`;
 }
 
 function formatMonth(date: Date): string {

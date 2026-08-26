@@ -127,6 +127,8 @@ export interface Store {
   markPackageSeen(pkg: { name: string; owner: string | null; repository: string | null }): Promise<boolean>;
   /** Packages published under a GitHub owner, matched case-insensitively. */
   countPackagesByOwner(owner: string): Promise<number>;
+  /** Every package the registry has ever listed. */
+  countPackages(): Promise<number>;
 
   /* Style discovery -------------------------------------------------------- */
   /**
@@ -134,6 +136,8 @@ export interface Store {
    * it, so a newly tagged style is announced exactly once.
    */
   markStyleRepoSeen(fullName: string): Promise<boolean>;
+  /** Every repository seen carrying the discovery topic. */
+  countStyleRepos(): Promise<number>;
 
   /* Events ---------------------------------------------------------------- */
   recordScheduledEvent(key: string, discordEventId: string, startsAt: Date): Promise<void>;

@@ -19,16 +19,18 @@ const STATE_KEY = "dashboard:message";
 
 /** Gathers the figures shown on the dashboard and by `/project`. */
 export async function gatherProjectStatus(ctx: BotContext): Promise<ProjectStatus> {
-  const [stats, releases, helpWantedIssues, contributors, sponsors] = await Promise.all([
+  const [stats, releases, turnaround, contributors, sponsors, packages, styleRepos] = await Promise.all([
     ctx.github.getRepositoryStats(),
     ctx.github.listRecentReleases(1),
-    ctx.github.listOpenIssues({ labels: [ctx.config.dashboard.helpWantedLabel], perRepo: 100 }),
+    ctx.github.medianIssueCloseDays(90),
     ctx.store.countContributors(),
     ctx.store.countActiveSponsors(),
+    ctx.store.countPackages(),
+    ctx.store.countStyleRepos(),
   ]);
 
   // One entry per repository, keeping the newest release for each.
-  const latestPerRepo = new Map<string, { repository: string; tagName: string; htmlUrl: string }>();
+  const latestPerRepo = new Map<string, ProjectStatus["latestReleases"][number]>();
   for (const release of releases) {
     if (release.draft) continue;
     if (!latestPerRepo.has(release.repository)) {
@@ -36,6 +38,7 @@ export async function gatherProjectStatus(ctx: BotContext): Promise<ProjectStatu
         repository: release.repository,
         tagName: release.tagName,
         htmlUrl: release.htmlUrl,
+        publishedAt: release.publishedAt,
       });
     }
   }
@@ -44,9 +47,12 @@ export async function gatherProjectStatus(ctx: BotContext): Promise<ProjectStatu
     latestReleases: [...latestPerRepo.values()],
     openIssues: stats.reduce((sum, repo) => sum + repo.openIssues, 0),
     openPullRequests: stats.reduce((sum, repo) => sum + repo.openPullRequests, 0),
-    helpWanted: helpWantedIssues.length,
+    stars: stats.reduce((sum, repo) => sum + repo.stars, 0),
+    issueTurnaroundDays: turnaround,
     contributors,
     sponsors,
+    packages,
+    styleRepos,
     updatedAt: new Date(),
   };
 }

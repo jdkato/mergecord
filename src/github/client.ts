@@ -137,6 +137,28 @@ export class GitHubClient {
     return data.login;
   }
 
+  /**
+   * Median days from open to close for issues closed in the recent window,
+   * across the project's own repositories. One search query per repository —
+   * cheap enough to refresh with the dashboard, unlike true first-response
+   * time, which costs a comments read per issue.
+   */
+  async medianIssueCloseDays(windowDays = 90): Promise<number | null> {
+    const since = new Date(Date.now() - windowDays * 86_400_000).toISOString().slice(0, 10);
+
+    const durations = await this.fanOut("Measuring issue turnaround", async (repo) => {
+      const { data } = await this.rest.search.issuesAndPullRequests({
+        q: `repo:${this.org}/${repo} type:issue closed:>=${since}`,
+        per_page: 100,
+      });
+      return data.items
+        .filter((item) => item.closed_at)
+        .map((item) => new Date(item.closed_at!).getTime() - new Date(item.created_at).getTime());
+    });
+
+    return durations.length > 0 ? median(durations) / 86_400_000 : null;
+  }
+
   /** Every repository carrying a topic, for ecosystem discovery. */
   async listTopicRepositories(topic: string): Promise<TopicRepository[]> {
     const items = await this.rest.paginate(this.rest.search.repos, {
@@ -437,4 +459,11 @@ function toReleaseSummary(
 
 function isNotFound(error: unknown): boolean {
   return typeof error === "object" && error !== null && "status" in error && error.status === 404;
+}
+
+/** The middle value; the mean would let one ancient issue swamp the story. */
+export function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }

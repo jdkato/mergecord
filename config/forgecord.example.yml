@@ -273,10 +273,6 @@ feed:
   # acknowledged without naming anyone, and amounts are never shown.
   announce_new_sponsors: true
 
-dashboard:
-  # Issues carrying this label are counted as "help wanted" on the dashboard.
-  help_wanted_label: help wanted
-
 schedule:
   # How often to re-derive every linked member's roles from GitHub and the
   # funding providers. This is what repairs state after a missed webhook.

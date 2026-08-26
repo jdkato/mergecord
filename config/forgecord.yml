@@ -216,9 +216,6 @@ feed:
   # without naming anyone, and amounts are never shown.
   announce_new_sponsors: true
 
-dashboard:
-  help_wanted_label: help wanted
-
 schedule:
   reconcile: 1h
   releases: 15m

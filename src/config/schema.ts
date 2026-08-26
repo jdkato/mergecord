@@ -269,16 +269,6 @@ export const configSchema = z.object({
     })
     .prefault({}),
 
-  dashboard: z
-    .object({
-      /**
-       * Label counted as "help wanted" on the dashboard. Projects that use a
-       * different label for contribution-ready issues can point this at it.
-       */
-      help_wanted_label: z.string().min(1).default("help wanted"),
-    })
-    .prefault({}),
-
   schedule: z
     .object({
       reconcile: durationString.default("1h"),
@@ -375,7 +365,6 @@ export interface ForgecordConfig {
     linkBack: boolean;
   };
   feed: { significantPrLabels: string[]; announceNewSponsors: boolean };
-  dashboard: { helpWantedLabel: string };
   schedule: { reconcileMs: number; releasesMs: number; dashboardMs: number; eventsMs: number };
   privacy: { publicSponsorAmounts: boolean };
 }
@@ -532,7 +521,6 @@ export function normalize(raw: RawConfig): ForgecordConfig {
       significantPrLabels: raw.feed.significant_pr_labels.map((label) => label.toLowerCase()),
       announceNewSponsors: raw.feed.announce_new_sponsors,
     },
-    dashboard: { helpWantedLabel: raw.dashboard.help_wanted_label },
     onboarding: {
       contributingUrl: raw.onboarding.contributing_url ?? null,
       goodFirstIssueLabels: raw.onboarding.good_first_issue_labels,

@@ -452,7 +452,17 @@ export class SqliteStore implements Store {
     return row.count;
   }
 
+  async countPackages(): Promise<number> {
+    const row = this.db.prepare("SELECT COUNT(*) AS count FROM known_packages").get() as { count: number };
+    return row.count;
+  }
+
   /* Style discovery -------------------------------------------------------- */
+
+  async countStyleRepos(): Promise<number> {
+    const row = this.db.prepare("SELECT COUNT(*) AS count FROM known_style_repos").get() as { count: number };
+    return row.count;
+  }
 
   async markStyleRepoSeen(fullName: string): Promise<boolean> {
     const result = this.db
