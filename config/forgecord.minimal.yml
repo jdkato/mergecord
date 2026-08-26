@@ -1,0 +1,21 @@
+# The smallest configuration that runs.
+#
+# Replace the three values marked CHANGE ME and you have a working bot with
+# /project, /releases, /issues, /sponsors, and /help.
+#
+# Everything else — roles, sponsorship, docs search, the dashboard — is added
+# on top of this. See forgecord.example.yml for the full set.
+
+project:
+  name: Vale # CHANGE ME
+
+github:
+  organization: vale-cli # CHANGE ME
+
+  repositories:
+    - vale # CHANGE ME — one or more, without the owner prefix
+
+discord:
+  # Right-click your server in Discord → Copy Server ID.
+  # Needs Developer Mode on: User Settings → Advanced → Developer Mode.
+  guild_id: "000000000000000000" # CHANGE ME

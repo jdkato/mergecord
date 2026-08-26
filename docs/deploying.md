@@ -7,7 +7,208 @@ persistent disk.
 This guide covers what it needs, where to host it, how to set it up, and the
 failure modes worth recognizing.
 
+## Start here: a working bot in about twenty minutes
+
+Follow this straight through. It gets a bot online and answering commands on
+your own machine first, before any server is involved — so when something is
+wrong you are debugging one thing, not four.
+
+Each stage ends with something you can check. Nothing below needs a decision;
+the reference sections after it cover the choices.
+
+### Stage 1 — a bot that answers
+
+**1. Create the Discord application.**
+
+Go to <https://discord.com/developers/applications> → **New Application**. Name
+it, then:
+
+- **Bot** tab → **Reset Token** → copy it. This is `DISCORD_TOKEN`.
+- **General Information** tab → copy **Application ID**. This is
+  `DISCORD_APPLICATION_ID`.
+
+**2. Invite it to your server.**
+
+Still in the portal: **OAuth2** → **URL Generator**.
+
+- Scopes: tick `bot` and `applications.commands`
+- Bot permissions: tick **Manage Roles**, **Send Messages**, **Embed Links**,
+  **Create Public Threads**, **Manage Threads**
+
+Open the generated URL, pick your server, authorize.
+
+**3. Get your server ID.**
+
+In Discord: **User Settings → Advanced → Developer Mode** on. Then right-click
+your server icon → **Copy Server ID**.
+
+**4. Get a GitHub token.**
+
+<https://github.com/settings/tokens> → **Generate new token (classic)** → tick
+**`repo`** and **`read:org`**. Copy it. This is `GITHUB_TOKEN`.
+
+> `read:org` is what makes GitHub Sponsors work later. `repo` covers reading
+> your repositories. You can use a narrower fine-grained token instead — see
+> [the token table](#2-a-github-token) — but this gets you moving.
+
+**5. Set it up.**
+
+```console
+$ git clone https://github.com/jdkato/forgecord
+$ cd forgecord
+$ npm install
+$ npm run build
+$ cp config/forgecord.minimal.yml config/forgecord.yml
+$ cp .env.example .env
+```
+
+**6. Fill in the two files.**
+
+`config/forgecord.yml` has three values marked `CHANGE ME` — your project name,
+your GitHub organization, and one repository to start with. Put your server ID
+in `guild_id`.
+
+In `.env`, set only these four for now and leave the rest blank:
+
+```sh
+DISCORD_TOKEN=...
+DISCORD_APPLICATION_ID=...
+GITHUB_TOKEN=...
+CONFIG_PATH=./config/forgecord.yml
+```
+
+**7. Register the commands and start it.**
+
+```console
+$ npm run register-commands
+$ npm start
+```
+
+**Check:** the logs should end with `Connected to Discord`. In your server, type
+`/` and you should see `/project`, `/releases`, `/issues`, `/help`. Run
+`/project` — it should come back with real issue and pull request counts.
+
+You will also see two warnings on the way past:
+
+```
+WARN  Account linking is disabled...
+WARN  GITHUB_WEBHOOK_SECRET is not set...
+```
+
+**Both are expected here.** They are Stages 4 and 5, and neither stops anything
+else working. Warnings at startup always name a feature that is switched off
+and why — they are not errors.
+
+If `/project` answers, the hard part is done. Everything else adds to this.
+
+### Stage 2 — the Contributor role
+
+**1. Create a Discord role** called `Contributor` (Server Settings → Roles).
+
+**2. Move the bot's own role above it.** Drag Forgecord's role up the list so it
+sits above `Contributor`. Discord refuses to assign any role above the bot's
+own position, and this is the single most common reason roles silently never
+appear.
+
+**3. Add it to `config/forgecord.yml`:**
+
+```yaml
+roles:
+  contributor:
+    name: Contributor
+    github:
+      merged_pr: true
+```
+
+**4. Restart** (`Ctrl-C`, then `npm start`).
+
+**Check:** the startup logs should *not* warn about missing or unmanageable
+roles. Nobody gets the role yet — that needs account linking, which is Stage 4.
+
+### Stage 3 — put it on a server
+
+Account linking and webhooks both need a public HTTPS URL, so the bot has to
+live somewhere before those work. Pick a host from
+[Hosting options](#hosting-options) — a $4 DigitalOcean Droplet or a Fly.io
+machine are both fine — and follow [Running it](#running-it) for the systemd
+unit and reverse proxy.
+
+**Check:** `curl https://your-host/healthz` returns `ok`, and the bot is still
+answering `/project` in Discord.
+
+### Stage 4 — account linking
+
+This is what connects a Discord member to their GitHub account, and therefore
+what makes contributor and sponsor roles possible.
+
+**1. Create an OAuth app** at
+<https://github.com/settings/developers> → **New OAuth App**.
+
+- Homepage URL: your project's site
+- **Authorization callback URL**: `https://your-host/oauth/github/callback` —
+  this must match exactly
+
+**2. Add three values to `.env` on the server:**
+
+```sh
+GITHUB_OAUTH_CLIENT_ID=...
+GITHUB_OAUTH_CLIENT_SECRET=...
+PUBLIC_URL=https://your-host
+```
+
+**3. Restart.** The startup warning about linking being disabled should be gone.
+
+**Check:** run `/link github` in Discord. You should get a private reply with an
+authorize link. Follow it, and you should come back to a page confirming the
+link — and pick up the `Contributor` role if you have merged pull requests.
+
+### Stage 5 — immediate updates
+
+Without this the bot still works; reconciliation catches everything within the
+hour. With it, releases and merges show up straight away.
+
+**1.** In your GitHub repository (or organization) → **Settings → Webhooks →
+Add webhook**.
+
+- Payload URL: `https://your-host/webhooks/github`
+- Content type: `application/json`
+- Secret: generate one with `openssl rand -hex 32`
+- Events: **Let me select individual events** → tick **Releases**,
+  **Pull requests**, **Sponsorships**
+
+**2.** Put the same secret in `.env` as `GITHUB_WEBHOOK_SECRET` and restart.
+
+**Check:** GitHub's **Recent Deliveries** tab should show a `202` for the ping.
+A `503` means the secret is not set on the bot; a `401` means the two secrets do
+not match.
+
+### Stage 6 — turn on what you want
+
+Everything else is optional and independent. Copy the block you want from
+`config/forgecord.example.yml` into your config, restart, and re-run
+`npm run register-commands` if it adds a command.
+
+| You want | Add | Needs |
+| --- | --- | --- |
+| Release announcements | `discord.channels.releases` | — |
+| Live status dashboard | `discord.channels.status` | — |
+| Sponsor roles | a `sponsor` role + `opencollective` | `read:org` on the token |
+| Documentation search | `gitbook` | `GITBOOK_TOKEN` |
+| Package registry and roles | `packages` | — |
+| Events in Discord | `events` | Manage Events permission |
+| Onboarding and welcomes | `onboarding` | Server Members Intent, if welcoming |
+| Discord → GitHub issues | `escalation` | token with **write** access |
+| Showcase and FAQ promotion | `showcase`, `faq` | token with **write** access |
+
+Add them one at a time and restart between each. If something does not appear,
+the startup logs will say why before you have to go looking.
+
+---
+
 ## What it needs
+
+*Reference from here on. The walkthrough above is the path; this is the
+material behind the choices it makes for you.*
 
 Four requirements decide which hosts work:
 
@@ -233,9 +434,10 @@ therefore builds the container image only on pushes to `main`, not on every
 pull request — a broken Dockerfile is still caught before any release, which is
 the part that matters.
 
-## Before you start
+## Credentials in detail
 
-You need four things from Discord and GitHub.
+The walkthrough tells you what to click. This is the same four things with the
+reasoning, for when you want to narrow a scope or understand a failure.
 
 ### 1. A Discord application
 
@@ -297,43 +499,19 @@ secret you also set as `GITHUB_WEBHOOK_SECRET`. Subscribe to **Releases**,
 Deliveries are refused outright when no secret is configured, since anyone
 could otherwise forge project events.
 
-## Setting it up
+## Running it
 
-Configuration is the same whether you run the published image or build from
-source. For the image, you still want the repository for its templates:
+The walkthrough covers first setup. Three things about it are worth stating
+once rather than in passing:
 
-```console
-$ git clone https://github.com/jdkato/forgecord
-$ cd forgecord
-```
-
-Add `npm install && npm run build` only if you intend to run from source.
-
-Copy both templates and fill them in:
-
-```console
-$ cp config/forgecord.example.yml config/forgecord.yml
-$ cp .env.example .env
-```
-
-`config/forgecord.yml` is meant to be committed — it holds no secrets, and
-version-controlling it is the point. `.env` is not.
-
-Create the Discord roles your config names, then register the commands:
-
-```console
-$ npm run register-commands
-```
-
-Commands are registered to the configured guild, so they appear immediately
-rather than after an hour. **Re-run this whenever role definitions change**,
-since `/recognize` builds its choices from your config.
-
-Then start it:
-
-```console
-$ npm start
-```
+- **`config/forgecord.yml` is meant to be committed.** It holds no secrets, and
+  version-controlling it is the point. `.env` is not, and is gitignored.
+- **Two starting templates ship.** `forgecord.minimal.yml` is what the
+  walkthrough uses — the smallest thing that runs.
+  `forgecord.example.yml` has every option with comments, to copy blocks from.
+- **Re-run `npm run register-commands` whenever role definitions change**,
+  since `/recognize` builds its choices from your config. Commands register to
+  one guild, so they appear immediately rather than after an hour.
 
 ### Running under systemd
 
