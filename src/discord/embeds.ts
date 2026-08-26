@@ -385,26 +385,26 @@ export function docsEmbed(
     );
   }
 
+  const lines: string[] = [];
   for (const result of results.slice(0, 5)) {
     // The breadcrumb is what makes two similarly named pages distinguishable.
     const heading = result.ancestors.length > 0
       ? `${result.ancestors.join(" › ")} › ${result.title}`
       : result.title;
 
-    const value = [
-      result.excerpt ? truncate(collapseWhitespace(result.excerpt), 300) : null,
-      result.url ? `[Open](${result.url})` : null,
-    ]
-      .filter((line): line is string => Boolean(line))
-      .join("\n");
+    // Field names cannot carry links, so results live in the description,
+    // where the title itself is the link instead of a dangling "Open".
+    lines.push(result.url ? `**[${truncate(heading, 200)}](${result.url})**` : `**${truncate(heading, 200)}**`);
 
-    embed.addFields({
-      name: truncate(heading, 256),
-      value: value || "_No preview available._",
-    });
+    if (result.excerpt) {
+      const excerpt = truncate(collapseWhitespace(result.excerpt), 200);
+      // A match on a bare keyword produces a one-word excerpt, which tells
+      // the reader nothing the title did not; only real sentences help.
+      if (excerpt.length >= 20) lines.push(`> ${excerpt}`);
+    }
   }
 
-  return embed;
+  return embed.setDescription(truncate(lines.join("\n"), DESCRIPTION_LIMIT));
 }
 
 /** Search excerpts arrive with newlines and runs of spaces that waste an embed. */

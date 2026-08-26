@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { parseHits } from "./client.js";
+import { cleanSnippet, parseHits } from "./client.js";
 
 describe("parseHits", () => {
   const hit = (levels: (string | null)[], url = "https://docs.example/page", content: string | null = null) => ({
@@ -45,5 +45,28 @@ describe("parseHits", () => {
   it("stops at the limit", () => {
     const hits = Array.from({ length: 10 }, (_, i) => hit([`Page ${i}`], `https://docs.example/${i}`));
     assert.equal(parseHits(hits, 3).length, 3);
+  });
+});
+
+describe("cleanSnippet", () => {
+  it("turns highlighted matches into bold and unescapes entities", () => {
+    assert.equal(
+      cleanSnippet("Use the <em>action</em> key &amp; restart"),
+      "Use the **action** key & restart",
+    );
+  });
+
+  it("keeps DocSearch highlight spans as bold", () => {
+    assert.equal(
+      cleanSnippet('An <span class="algolia-docsearch-suggestion--highlight">action</span> runs'),
+      "An **action** runs",
+    );
+  });
+
+  it("drops any other markup and empty results", () => {
+    assert.equal(cleanSnippet("<span>text</span>"), "text");
+    assert.equal(cleanSnippet("  "), null);
+    assert.equal(cleanSnippet(null), null);
+    assert.equal(cleanSnippet(undefined), null);
   });
 });

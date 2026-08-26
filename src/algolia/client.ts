@@ -18,6 +18,7 @@ interface Hit {
   url?: string;
   content?: string | null;
   hierarchy?: Record<string, string | null>;
+  _snippetResult?: { content?: { value?: string } };
 }
 
 interface QueryResponse {
@@ -49,8 +50,16 @@ export class AlgoliaDocsClient {
         "content-type": "application/json",
       },
       // DocSearch indexes one record per section; distinct collapses them so
-      // five results mean five pages, not one page five times.
-      body: JSON.stringify({ query: trimmed, hitsPerPage: limit, distinct: true }),
+      // five results mean five pages, not one page five times. The snippet is
+      // asked for explicitly: raw `content` is whatever text matched, which
+      // for a keyword hit is a single useless word.
+      body: JSON.stringify({
+        query: trimmed,
+        hitsPerPage: limit,
+        distinct: true,
+        attributesToSnippet: ["content:30"],
+        snippetEllipsisText: "…",
+      }),
     });
 
     if (!response.ok) {
@@ -83,7 +92,7 @@ export function parseHits(hits: Hit[], limit: number): DocsResult[] {
     results.push({
       title,
       path: pathOf(hit.url),
-      excerpt: hit.content?.trim() || null,
+      excerpt: cleanSnippet(hit._snippetResult?.content?.value) ?? hit.content?.trim() ?? null,
       ancestors: ladder.slice(0, -1),
       appUrl: hit.url,
     });
@@ -92,6 +101,28 @@ export function parseHits(hits: Hit[], limit: number): DocsResult[] {
   }
 
   return results;
+}
+
+/**
+ * Snippets arrive as HTML: matches wrapped in <em>, entities escaped. Discord
+ * wants markdown, so the emphasis becomes bold and the entities become
+ * characters again.
+ */
+export function cleanSnippet(value: string | null | undefined): string | null {
+  if (!value) return null;
+
+  const text = value
+    .replace(/<span class="[^"]*highlight[^"]*">([^<]*)<\/span>/g, "**$1**")
+    .replace(/<\/?em>/g, "**")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .trim();
+
+  return text || null;
 }
 
 function pathOf(url: string): string {
