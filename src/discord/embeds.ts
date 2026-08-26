@@ -460,8 +460,8 @@ export interface ProjectStatus {
   openIssues: number;
   openPullRequests: number;
   stars: number;
-  /** Median days from open to close over the recent window, null with no data. */
-  issueTurnaroundDays: number | null;
+  /** Of issues opened in the recent window, how many are already closed. */
+  recentIssues: { opened: number; closed: number };
   contributors: number;
   sponsors: number;
   /** Curated registry entries. */
@@ -494,8 +494,10 @@ export function projectEmbed(config: ForgecordConfig, options: ProjectStatus): E
     `Open PRs: **${options.openPullRequests}**`,
     `Stars: **${options.stars}**`,
   ];
-  if (options.issueTurnaroundDays !== null) {
-    development.push(`Issue turnaround: **${formatDays(options.issueTurnaroundDays)}**`);
+  // A rate needs a sample; two issues resolved out of two says nothing.
+  if (options.recentIssues.opened >= 5) {
+    const rate = Math.round((options.recentIssues.closed / options.recentIssues.opened) * 100);
+    development.push(`Recent issues resolved: **${rate}%**`);
   }
 
   embed.addFields(
@@ -524,12 +526,6 @@ export function relativeTimestamp(date: Date): string {
   return `<t:${Math.floor(date.getTime() / 1000)}:R>`;
 }
 
-/** "~4 days", "~1 day", or "under a day" — no more precision than a median has. */
-export function formatDays(days: number): string {
-  const rounded = Math.round(days);
-  if (rounded < 1) return "under a day";
-  return rounded === 1 ? "~1 day" : `~${rounded} days`;
-}
 
 function formatMonth(date: Date): string {
   return date.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });

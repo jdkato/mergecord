@@ -138,25 +138,31 @@ export class GitHubClient {
   }
 
   /**
-   * Median days from open to close for issues closed in the recent window,
-   * across the project's own repositories. One search query per repository —
-   * cheap enough to refresh with the dashboard, unlike true first-response
-   * time, which costs a comments read per issue.
+   * Of the issues opened in the recent window, how many are already closed.
+   *
+   * Median time-to-close was tried first and rejected: it is dominated by
+   * whichever old backlog happens to get closed in the window, so a cleanup
+   * week reads as the project taking a year to respond. Counting only issues
+   * opened recently asks the question a visitor means — does anything happen
+   * to a new issue here — and totals come from search counts, two cheap
+   * queries per repository.
    */
-  async medianIssueCloseDays(windowDays = 90): Promise<number | null> {
+  async recentIssueResolution(windowDays = 90): Promise<{ opened: number; closed: number }> {
     const since = new Date(Date.now() - windowDays * 86_400_000).toISOString().slice(0, 10);
 
-    const durations = await this.fanOut("Measuring issue turnaround", async (repo) => {
-      const { data } = await this.rest.search.issuesAndPullRequests({
-        q: `repo:${this.org}/${repo} type:issue closed:>=${since}`,
-        per_page: 100,
-      });
-      return data.items
-        .filter((item) => item.closed_at)
-        .map((item) => new Date(item.closed_at!).getTime() - new Date(item.created_at).getTime());
+    const counts = await this.fanOut("Measuring issue resolution", async (repo) => {
+      const base = `repo:${this.org}/${repo} type:issue created:>=${since}`;
+      const [opened, closed] = await Promise.all([
+        this.rest.search.issuesAndPullRequests({ q: base, per_page: 1 }),
+        this.rest.search.issuesAndPullRequests({ q: `${base} is:closed`, per_page: 1 }),
+      ]);
+      return [{ opened: opened.data.total_count, closed: closed.data.total_count }];
     });
 
-    return durations.length > 0 ? median(durations) / 86_400_000 : null;
+    return counts.reduce(
+      (sum, entry) => ({ opened: sum.opened + entry.opened, closed: sum.closed + entry.closed }),
+      { opened: 0, closed: 0 },
+    );
   }
 
   /** Every repository carrying a topic, for ecosystem discovery. */
@@ -459,11 +465,4 @@ function toReleaseSummary(
 
 function isNotFound(error: unknown): boolean {
   return typeof error === "object" && error !== null && "status" in error && error.status === 404;
-}
-
-/** The middle value; the mean would let one ancient issue swamp the story. */
-export function median(values: number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
 }

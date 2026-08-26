@@ -19,10 +19,10 @@ const STATE_KEY = "dashboard:message";
 
 /** Gathers the figures shown on the dashboard and by `/project`. */
 export async function gatherProjectStatus(ctx: BotContext): Promise<ProjectStatus> {
-  const [stats, releases, turnaround, contributors, sponsors, packages, styleRepos] = await Promise.all([
+  const [stats, releases, recentIssues, contributors, sponsors, packages, styleRepos] = await Promise.all([
     ctx.github.getRepositoryStats(),
     ctx.github.listRecentReleases(1),
-    ctx.github.medianIssueCloseDays(90),
+    ctx.github.recentIssueResolution(90),
     ctx.store.countContributors(),
     ctx.store.countActiveSponsors(),
     ctx.store.countPackages(),
@@ -48,7 +48,7 @@ export async function gatherProjectStatus(ctx: BotContext): Promise<ProjectStatu
     openIssues: stats.reduce((sum, repo) => sum + repo.openIssues, 0),
     openPullRequests: stats.reduce((sum, repo) => sum + repo.openPullRequests, 0),
     stars: stats.reduce((sum, repo) => sum + repo.stars, 0),
-    issueTurnaroundDays: turnaround,
+    recentIssues,
     contributors,
     sponsors,
     packages,
