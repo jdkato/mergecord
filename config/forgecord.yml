@@ -28,6 +28,7 @@ github:
   # towards project contribution totals or the Contributor role.
   external_repositories:
     - redhat-documentation/vale-at-red-hat
+    - ChrisChinchilla/vale-vscode
 
 opencollective:
   slug: vale
@@ -93,6 +94,7 @@ roles:
       merged_pr: true
       repositories:
         - redhat-documentation/vale-at-red-hat
+        - ChrisChinchilla/vale-vscode
 
   # Maintainer-assigned only. Reconciliation never adds or removes these on
   # its own; use /recognize and /unrecognize.
