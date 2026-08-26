@@ -1,5 +1,5 @@
 {
-  "name": "forgecord",
+  "name": "mergecord",
   "version": "0.1.0",
   "private": true,
   "description": "GitHub-native community management for open-source Discord servers",

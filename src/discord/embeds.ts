@@ -11,7 +11,7 @@ import {
   type APIEmbedField,
 } from "discord.js";
 
-import type { ForgecordConfig } from "../config/schema.js";
+import type { MergecordConfig } from "../config/schema.js";
 import type { ContributorProfile } from "../contributors/service.js";
 import type { IssueSummary, ReleaseSummary } from "../github/client.js";
 import type { SupporterStatus } from "../sponsors/service.js";
@@ -73,7 +73,7 @@ export function releaseTitle(release: Pick<ReleaseSummary, "repository" | "tagNa
   return `${base} — ${name}`;
 }
 
-export function releaseEmbed(config: ForgecordConfig, release: ReleaseSummary): EmbedBuilder {
+export function releaseEmbed(config: MergecordConfig, release: ReleaseSummary): EmbedBuilder {
   const title = releaseTitle(release);
 
   const embed = new EmbedBuilder()
@@ -118,7 +118,7 @@ function announcementView(color: number, content: string, footer: string): Conta
 }
 
 /** The announcement form of a release; /releases replies keep the embed. */
-export function releaseView(config: ForgecordConfig, release: ReleaseSummary): ContainerBuilder {
+export function releaseView(config: MergecordConfig, release: ReleaseSummary): ContainerBuilder {
   const title = releaseTitle(release);
 
   const container = new ContainerBuilder().setAccentColor(COLORS.release);
@@ -161,7 +161,7 @@ function contributorReference(contributor: { login: string; mention: string | nu
  * someone else's release, so their notes are summarized rather than
  * republished in full.
  */
-export function externalReleaseView(config: ForgecordConfig, release: ReleaseSummary): ContainerBuilder {
+export function externalReleaseView(config: MergecordConfig, release: ReleaseSummary): ContainerBuilder {
   const lines = [`## 🧩 [${truncate(releaseTitle(release), 200)}](${release.htmlUrl})`];
   if (release.body?.trim()) lines.push(truncate(release.body.trim(), 600));
 
@@ -177,7 +177,7 @@ export function externalReleaseView(config: ForgecordConfig, release: ReleaseSum
 }
 
 export function firstContributionView(
-  config: ForgecordConfig,
+  config: MergecordConfig,
   contributor: { login: string; mention: string | null },
   pr: { repository: string; number: number; title: string; htmlUrl: string },
 ): ContainerBuilder {
@@ -193,7 +193,7 @@ export function firstContributionView(
 }
 
 export function milestoneView(
-  config: ForgecordConfig,
+  config: MergecordConfig,
   contributor: { login: string; mention: string | null },
   milestone: number,
 ): ContainerBuilder {
@@ -208,7 +208,7 @@ export function milestoneView(
 }
 
 export function newSponsorView(
-  config: ForgecordConfig,
+  config: MergecordConfig,
   sponsor: { login: string | null; mention: string | null },
 ): ContainerBuilder {
   // A private sponsor is acknowledged without being identified, and no amount
@@ -226,7 +226,7 @@ export function newSponsorView(
 }
 
 export function significantPullRequestView(
-  config: ForgecordConfig,
+  config: MergecordConfig,
   contributor: { login: string; mention: string | null },
   pr: { repository: string; number: number; title: string; htmlUrl: string; labels: string[] },
 ): ContainerBuilder {
@@ -257,7 +257,7 @@ export interface ContributorView {
   recognitions?: string[];
 }
 
-export function contributorEmbed(config: ForgecordConfig, options: ContributorView): EmbedBuilder {
+export function contributorEmbed(config: MergecordConfig, options: ContributorView): EmbedBuilder {
   const embed = new EmbedBuilder()
     .setColor(COLORS.contributor)
     .setTitle(options.displayName)
@@ -346,7 +346,7 @@ export function contributorEmbed(config: ForgecordConfig, options: ContributorVi
 }
 
 export function onboardingEmbed(
-  config: ForgecordConfig,
+  config: MergecordConfig,
   options: {
     stage: { kind: "unlinked" } | { kind: "newcomer" } | { kind: "contributor"; total: number };
     suggestions: { label: string; issues: IssueSummary[] } | null;
@@ -398,7 +398,7 @@ export function onboardingEmbed(
   return embed.addFields({ name: "Where to look", value: pointers.join("\n") });
 }
 
-export function welcomeEmbed(config: ForgecordConfig, mention: string): EmbedBuilder {
+export function welcomeEmbed(config: MergecordConfig, mention: string): EmbedBuilder {
   return new EmbedBuilder()
     .setColor(COLORS.contributor)
     .setDescription(
@@ -410,7 +410,7 @@ export function welcomeEmbed(config: ForgecordConfig, mention: string): EmbedBui
 }
 
 export function newPackageView(
-  config: ForgecordConfig,
+  config: MergecordConfig,
   entry: { name: string; description: string | null; homepage: string | null; repository: string | null; tags: string[] },
 ): ContainerBuilder {
   const title = entry.homepage
@@ -429,7 +429,7 @@ export function newPackageView(
 }
 
 export function newStyleRepoView(
-  config: ForgecordConfig,
+  config: MergecordConfig,
   repo: { fullName: string; description: string | null; url: string; stars: number },
   topic: string,
 ): ContainerBuilder {
@@ -445,7 +445,7 @@ export function newStyleRepoView(
 }
 
 export function packagesEmbed(
-  config: ForgecordConfig,
+  config: MergecordConfig,
   entries: { name: string; description: string | null; homepage: string | null; tags: string[] }[],
   filterTag: string | null,
 ): EmbedBuilder {
@@ -469,7 +469,7 @@ export function packagesEmbed(
 }
 
 export function docsEmbed(
-  config: ForgecordConfig,
+  config: MergecordConfig,
   query: string,
   results: { title: string; url: string | null; excerpt: string | null; ancestors: string[] }[],
 ): EmbedBuilder {
@@ -512,7 +512,7 @@ export function collapseWhitespace(text: string): string {
 }
 
 export function issuesEmbed(
-  config: ForgecordConfig,
+  config: MergecordConfig,
   issues: IssueSummary[],
   filterLabel: string | null,
 ): EmbedBuilder {
@@ -537,7 +537,7 @@ export function issuesEmbed(
 }
 
 export function sponsorsEmbed(
-  config: ForgecordConfig,
+  config: MergecordConfig,
   options: { total: number; supporters: SupporterStatus[] },
 ): EmbedBuilder {
   const embed = new EmbedBuilder()
@@ -590,7 +590,7 @@ export interface ProjectStatus {
  * earns its keep with separators between the groups and link buttons beside
  * them, neither of which an embed can hold.
  */
-export function projectStatusView(config: ForgecordConfig, options: ProjectStatus): ContainerBuilder {
+export function projectStatusView(config: MergecordConfig, options: ProjectStatus): ContainerBuilder {
   const container = new ContainerBuilder().setAccentColor(COLORS.info);
 
   const title = config.project.url

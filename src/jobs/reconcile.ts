@@ -16,7 +16,7 @@ import { logger } from "../util/logger.js";
 
 const log = logger.child({ component: "reconcile" });
 
-const REASON = "Forgecord reconciliation";
+const REASON = "Mergecord reconciliation";
 
 /**
  * Reconciles one member's roles against current contribution and sponsorship

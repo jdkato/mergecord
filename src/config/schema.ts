@@ -5,7 +5,7 @@ import { parseDuration } from "../util/duration.js";
 /**
  * Configuration is version-controlled YAML. Secrets never live here; they are
  * read from the environment (see `src/config/env.ts`) so that a project can
- * commit its Forgecord config to a public repository.
+ * commit its Mergecord config to a public repository.
  */
 
 const durationString = z.string().refine(
@@ -326,7 +326,7 @@ export interface RoleConfig {
   criterion: RoleCriterion;
 }
 
-export interface ForgecordConfig {
+export interface MergecordConfig {
   project: { name: string; url?: string; twitter?: string };
   github: {
     organization: string;
@@ -426,7 +426,7 @@ function resolveCriterion(key: string, role: z.infer<typeof roleDefinition>): Ro
 }
 
 /** Turns validated YAML into the shape the rest of the bot consumes. */
-export function normalize(raw: RawConfig): ForgecordConfig {
+export function normalize(raw: RawConfig): MergecordConfig {
   const roles: RoleConfig[] = Object.entries(raw.roles).map(([key, role]) => {
     const criterion = resolveCriterion(key, role);
     return {
@@ -496,7 +496,7 @@ export function normalize(raw: RawConfig): ForgecordConfig {
     );
   }
 
-  const config: ForgecordConfig = {
+  const config: MergecordConfig = {
     project: {
       name: raw.project.name,
       ...(raw.project.url ? { url: raw.project.url } : {}),

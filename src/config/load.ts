@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
-import { ConfigError, configSchema, normalize, type ForgecordConfig } from "./schema.js";
+import { ConfigError, configSchema, normalize, type MergecordConfig } from "./schema.js";
 
 /**
  * Expands `${VAR}` and `${VAR:-fallback}` references in a single string.
@@ -46,7 +46,7 @@ function describe(error: z.ZodError): string {
   return `Invalid configuration:\n${lines.join("\n")}`;
 }
 
-export function parseConfig(source: string, env: NodeJS.ProcessEnv = process.env): ForgecordConfig {
+export function parseConfig(source: string, env: NodeJS.ProcessEnv = process.env): MergecordConfig {
   let document: unknown;
   try {
     document = parseYaml(source);
@@ -64,7 +64,7 @@ export function parseConfig(source: string, env: NodeJS.ProcessEnv = process.env
   return normalize(result.data);
 }
 
-export async function loadConfig(path: string, env: NodeJS.ProcessEnv = process.env): Promise<ForgecordConfig> {
+export async function loadConfig(path: string, env: NodeJS.ProcessEnv = process.env): Promise<MergecordConfig> {
   let source: string;
   try {
     source = await readFile(path, "utf8");

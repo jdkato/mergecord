@@ -3,7 +3,7 @@ import type { GitHubClient } from "./client.js";
 /**
  * Creating issues from Discord.
  *
- * This is the first thing Forgecord writes to GitHub rather than reads, so it
+ * This is the first thing Mergecord writes to GitHub rather than reads, so it
  * needs a token with issue write access. A read-only token is a configuration
  * mistake worth naming precisely rather than surfacing as a bare 403.
  */
@@ -58,7 +58,7 @@ function translate(error: unknown, repository: string): IssueCreationError {
     case 403:
       return new IssueCreationError(
         "The bot's GitHub token is not allowed to open issues. Escalation needs a token with " +
-          "write access to issues, which is more than the rest of Forgecord requires.",
+          "write access to issues, which is more than the rest of Mergecord requires.",
         true,
       );
     case 404:

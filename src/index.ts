@@ -19,13 +19,13 @@ import { pollReleases } from "./releases/service.js";
 import { SqliteStore } from "./store/sqlite.js";
 import { logger } from "./util/logger.js";
 
-const log = logger.child({ component: "forgecord" });
+const log = logger.child({ component: "mergecord" });
 
 async function main(): Promise<void> {
   const secrets = loadSecrets();
   const config = await loadConfig(secrets.configPath);
 
-  log.info("Starting Forgecord", {
+  log.info("Starting Mergecord", {
     project: config.project.name,
     organization: config.github.organization,
     repositories: config.github.repositories.length,

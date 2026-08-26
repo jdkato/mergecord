@@ -46,7 +46,7 @@ export const linkCommand: Command = {
     await interaction.editReply({
       content:
         `${preamble}\n\n**[Authorize with GitHub](${url})**\n\n` +
-        "This link is single-use and expires in 10 minutes. Forgecord only requests `read:user`, " +
+        "This link is single-use and expires in 10 minutes. Mergecord only requests `read:user`, " +
         "and stores your GitHub user ID — never a token, and never your email address.",
     });
   },

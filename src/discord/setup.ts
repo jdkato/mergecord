@@ -1,6 +1,6 @@
 import { ChannelType, PermissionFlagsBits, type Guild } from "discord.js";
 
-import type { ForgecordConfig } from "../config/schema.js";
+import type { MergecordConfig } from "../config/schema.js";
 
 /**
  * Pre-flight checks.
@@ -27,7 +27,7 @@ export interface RequiredChannel {
  * Every channel is optional: leaving one unset switches its feature off rather
  * than breaking anything, so only configured ones are checked.
  */
-export function requiredChannels(config: ForgecordConfig): RequiredChannel[] {
+export function requiredChannels(config: MergecordConfig): RequiredChannel[] {
   const wanted: RequiredChannel[] = [];
   const { channels } = config.discord;
 
@@ -84,7 +84,7 @@ export interface SetupReport {
 /** Whether a reference is a channel ID rather than a name. */
 const isId = (reference: string): boolean => /^\d+$/.test(reference);
 
-export function diagnose(guild: Guild, config: ForgecordConfig): SetupReport {
+export function diagnose(guild: Guild, config: MergecordConfig): SetupReport {
   const me = guild.members.me;
   const botHighest = me?.roles.highest;
 
@@ -211,7 +211,7 @@ export async function provision(
         name,
         type: ChannelType.GuildText,
         topic: entry.channel.purpose,
-        reason: "Forgecord setup",
+        reason: "Mergecord setup",
       });
       result.createdChannels.push(name);
     } catch (error) {
@@ -233,7 +233,7 @@ export async function provision(
           mentionable: false,
           ...(style?.color !== null && style?.color !== undefined ? { color: style.color } : {}),
           ...(style?.hoist !== null && style?.hoist !== undefined ? { hoist: style.hoist } : {}),
-          reason: "Forgecord setup",
+          reason: "Mergecord setup",
         });
         result.createdRoles.push(entry.name);
       } catch (error) {
@@ -258,7 +258,7 @@ export async function provision(
       await match.edit({
         ...(entry.drift.includes("color") && style.color !== null ? { color: style.color } : {}),
         ...(entry.drift.includes("hoist") && style.hoist !== null ? { hoist: style.hoist } : {}),
-        reason: "Forgecord setup",
+        reason: "Mergecord setup",
       });
       result.restyledRoles.push(entry.name);
     } catch (error) {

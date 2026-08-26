@@ -1,4 +1,4 @@
-# Forgecord configuration.
+# Mergecord configuration.
 #
 # This file is meant to be committed. Secrets are read from the environment
 # instead (see .env.example), so nothing here is sensitive.
@@ -244,7 +244,7 @@ gitbook:
   site_url: https://docs.vale.sh
 
 escalation:
-  # Turning a Discord message into a GitHub issue is the one thing Forgecord
+  # Turning a Discord message into a GitHub issue is the one thing Mergecord
   # writes to GitHub, so it needs a GITHUB_TOKEN with issue write access.
   # Everything else works with a read-only token.
 

@@ -1,6 +1,6 @@
-# Deploying Forgecord
+# Deploying Mergecord
 
-Forgecord is a small, long-lived Node process. Getting it running is mostly a
+Mergecord is a small, long-lived Node process. Getting it running is mostly a
 matter of picking somewhere that can keep a process alive and give it a little
 persistent disk.
 
@@ -64,17 +64,17 @@ your server icon → **Copy Server ID**.
 **5. Set it up.**
 
 ```console
-$ git clone https://github.com/jdkato/forgecord
-$ cd forgecord
+$ git clone https://github.com/jdkato/mergecord
+$ cd mergecord
 $ npm install
 $ npm run build
-$ cp config/forgecord.minimal.yml config/forgecord.yml
+$ cp config/mergecord.minimal.yml config/mergecord.yml
 $ cp .env.example .env
 ```
 
 **6. Fill in the two files.**
 
-`config/forgecord.yml` has three values marked `CHANGE ME` — your project name,
+`config/mergecord.yml` has three values marked `CHANGE ME` — your project name,
 your GitHub organization, and one repository to start with. Put your server ID
 in `guild_id`.
 
@@ -84,7 +84,7 @@ In `.env`, set only these four for now and leave the rest blank:
 DISCORD_TOKEN=...
 DISCORD_APPLICATION_ID=...
 GITHUB_TOKEN=...
-CONFIG_PATH=./config/forgecord.yml
+CONFIG_PATH=./config/mergecord.yml
 ```
 
 **7. Register the commands and start it.**
@@ -113,7 +113,7 @@ If `/project` answers, the hard part is done. Everything else adds to this.
 
 ### Stage 2 — roles and channels
 
-**1. Add a role and a channel to `config/forgecord.yml`:**
+**1. Add a role and a channel to `config/mergecord.yml`:**
 
 ```yaml
 discord:
@@ -167,11 +167,11 @@ puts them below the bot's own role so it can actually assign them.
 > ```
 >
 > `hoist: true` gives holders their own section in the member list — which is
-> what actually makes a role noticeable. Leave either out and Forgecord never
+> what actually makes a role noticeable. Leave either out and Mergecord never
 > touches it, so nothing you arranged by hand gets overwritten. `/setup` marks
 > a role with 🎨 when its styling differs from your config.
 
-> If you would rather create them by hand, do — then **drag Forgecord's role
+> If you would rather create them by hand, do — then **drag Mergecord's role
 > above `Contributor`** in Server Settings → Roles. Discord refuses to assign
 > any role above the bot's own, and that is the single most common reason roles
 > silently never appear. `/setup` flags it with a ⚠️ if it happens.
@@ -240,7 +240,7 @@ not match.
 ### Stage 6 — turn on what you want
 
 Everything else is optional and independent. Copy the block you want from
-`config/forgecord.example.yml` into your config, restart, and re-run
+`config/mergecord.example.yml` into your config, restart, and re-run
 `npm run register-commands` if it adds a command.
 
 | You want | Add | Needs |
@@ -268,7 +268,7 @@ material behind the choices it makes for you.*
 
 Four requirements decide which hosts work:
 
-**A process that stays running.** Forgecord holds a WebSocket connection to
+**A process that stays running.** Mergecord holds a WebSocket connection to
 Discord's gateway. It is not a request/response service that can wake on
 demand, which rules out most serverless platforms.
 
@@ -276,7 +276,7 @@ demand, which rules out most serverless platforms.
 between deploys, everyone has to re-link their GitHub account.
 
 **One instance, not several.** Two instances announce every release twice and
-both answer every command. Forgecord does not coordinate across processes.
+both answer every command. Mergecord does not coordinate across processes.
 Scale up the machine if you need to; do not scale out.
 
 **Inbound HTTPS, if you want webhooks or account linking.** GitHub delivers
@@ -300,7 +300,7 @@ Best when you already run a server, or you want the lowest bill.
 
 On DigitalOcean, the **$4/month Basic Droplet** (512 MiB, 10 GiB SSD) is
 enough, provided you deploy a built image rather than compiling on the box —
-see [Build somewhere else](#build-somewhere-else). Forgecord needs a couple of
+see [Build somewhere else](#build-somewhere-else). Mergecord needs a couple of
 hundred megabytes at rest. Take the $6 tier if you want headroom, not because
 you need it.
 
@@ -312,18 +312,18 @@ gateway connection.
 
 ```toml
 # fly.toml
-app = "forgecord"
+app = "mergecord"
 primary_region = "iad"
 
 [build]
 
 [env]
   PORT = "3000"
-  DATABASE_PATH = "/data/forgecord.db"
-  CONFIG_PATH = "/app/config/forgecord.yml"
+  DATABASE_PATH = "/data/mergecord.db"
+  CONFIG_PATH = "/app/config/mergecord.yml"
 
 [mounts]
-  source = "forgecord_data"
+  source = "mergecord_data"
   destination = "/data"
 
 [http_service]
@@ -337,7 +337,7 @@ primary_region = "iad"
 
 ```console
 $ fly launch --no-deploy
-$ fly volumes create forgecord_data --size 1
+$ fly volumes create mergecord_data --size 1
 $ fly secrets set DISCORD_TOKEN=... DISCORD_APPLICATION_ID=... GITHUB_TOKEN=...
 $ fly deploy
 ```
@@ -356,13 +356,13 @@ configuration is version-controlled and holds no secrets, and expects the
 database on a volume at `/data`.
 
 ```console
-$ docker build -t forgecord .
-$ docker run -d --name forgecord \
+$ docker build -t mergecord .
+$ docker run -d --name mergecord \
     --restart unless-stopped \
     -p 3000:3000 \
-    -v forgecord-data:/data \
+    -v mergecord-data:/data \
     --env-file .env \
-    forgecord
+    mergecord
 ```
 
 Override the baked-in config without rebuilding by bind-mounting over it:
@@ -377,7 +377,7 @@ specifically at Discord bots, usually a Pterodactyl-style panel: upload files,
 pick a Node version, press start.
 
 For a *typical* Discord bot — no state, no inbound HTTP — they are a reasonable
-fit. Forgecord asks for two things more than that bot does, and both are where
+fit. Mergecord asks for two things more than that bot does, and both are where
 these hosts get thin.
 
 **Check the renewal terms before anything else.** Pella's free tier requires
@@ -401,7 +401,7 @@ persistent filesystem, and ports are allocated rather than absent — though its
 knowledge base blocked automated fetches, so treat the specifics as unverified
 and check the current terms yourself.
 
-**The wider caution is about what you would be storing there.** Forgecord holds
+**The wider caution is about what you would be storing there.** Mergecord holds
 the Discord ↔ GitHub identity mapping for your whole community, and that is the
 one thing no reconciliation can rebuild. A shared free panel with no backup
 story, no volume snapshots, and terms that can change is a poor place to keep
@@ -413,7 +413,7 @@ control is worth the €4.
 **Vercel, Netlify, Cloudflare Workers, AWS Lambda, and other
 function-per-request platforms.** They cannot hold a gateway connection, and
 they have no persistent local disk. This is not a limitation worth working
-around: Forgecord is a daemon, not a web app.
+around: Mergecord is a daemon, not a web app.
 
 **Anything with an ephemeral filesystem and no volume**, including Heroku-style
 dynos, unless you attach real storage. You will lose every account link on each
@@ -455,14 +455,14 @@ The repository ships two workflows:
 Deploying is then a pull:
 
 ```console
-$ docker pull ghcr.io/jdkato/forgecord:latest
-$ docker rm -f forgecord
-$ docker run -d --name forgecord \
+$ docker pull ghcr.io/jdkato/mergecord:latest
+$ docker rm -f mergecord
+$ docker run -d --name mergecord \
     --restart unless-stopped \
     -p 3000:3000 \
-    -v forgecord-data:/data \
+    -v mergecord-data:/data \
     --env-file .env \
-    ghcr.io/jdkato/forgecord:latest
+    ghcr.io/jdkato/mergecord:latest
 ```
 
 Building from source on the server still works and is fine on a machine with
@@ -510,7 +510,7 @@ permissions:
 - Manage Events — only if you sync project events
 
 **Move the bot's role above every role it manages** in Server Settings → Roles.
-Discord refuses role changes above the bot's own position. Forgecord reports
+Discord refuses role changes above the bot's own position. Mergecord reports
 roles it cannot manage at startup rather than failing quietly later.
 
 **Server Members Intent** must be enabled under Bot → Privileged Gateway
@@ -542,7 +542,7 @@ carries on rather than wiping stored sponsors.
 Create one under Developer settings → OAuth Apps. Set the callback URL to
 `https://your-host/oauth/github/callback`. Copy the client ID and secret.
 
-Forgecord only ever requests `read:user`, and stores the resulting GitHub user
+Mergecord only ever requests `read:user`, and stores the resulting GitHub user
 ID — never a token, never an email address.
 
 ### 4. A GitHub webhook, optional but recommended
@@ -560,11 +560,11 @@ could otherwise forge project events.
 The walkthrough covers first setup. Three things about it are worth stating
 once rather than in passing:
 
-- **`config/forgecord.yml` is meant to be committed.** It holds no secrets, and
+- **`config/mergecord.yml` is meant to be committed.** It holds no secrets, and
   version-controlling it is the point. `.env` is not, and is gitignored.
-- **Two starting templates ship.** `forgecord.minimal.yml` is what the
+- **Two starting templates ship.** `mergecord.minimal.yml` is what the
   walkthrough uses — the smallest thing that runs.
-  `forgecord.example.yml` has every option with comments, to copy blocks from.
+  `mergecord.example.yml` has every option with comments, to copy blocks from.
 - **Re-run `npm run register-commands` whenever role definitions change**,
   since `/recognize` builds its choices from your config. Commands register to
   one guild, so they appear immediately rather than after an hour.
@@ -572,24 +572,24 @@ once rather than in passing:
 ### Running under systemd
 
 ```ini
-# /etc/systemd/system/forgecord.service
+# /etc/systemd/system/mergecord.service
 [Unit]
-Description=Forgecord
+Description=Mergecord
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-User=forgecord
-WorkingDirectory=/opt/forgecord
-EnvironmentFile=/opt/forgecord/.env
+User=mergecord
+WorkingDirectory=/opt/mergecord
+EnvironmentFile=/opt/mergecord/.env
 ExecStart=/usr/bin/node dist/index.js
 Restart=always
 RestartSec=10
 
 # The database and nothing else needs to be writable.
 ProtectSystem=strict
-ReadWritePaths=/var/lib/forgecord
+ReadWritePaths=/var/lib/mergecord
 PrivateTmp=true
 NoNewPrivileges=true
 
@@ -597,14 +597,14 @@ NoNewPrivileges=true
 WantedBy=multi-user.target
 ```
 
-With `DATABASE_PATH=/var/lib/forgecord/forgecord.db` in the environment file.
+With `DATABASE_PATH=/var/lib/mergecord/mergecord.db` in the environment file.
 
 ### Putting TLS in front
 
 Any reverse proxy works. Caddy needs three lines:
 
 ```caddyfile
-forgecord.example.org {
+mergecord.example.org {
     reverse_proxy 127.0.0.1:3000
 }
 ```
@@ -617,9 +617,9 @@ everything else returns 404.
 Startup logs tell you most of what you need:
 
 ```
-INFO  Starting Forgecord project=Vale organization=vale-cli repositories=3 roles=8
+INFO  Starting Mergecord project=Vale organization=vale-cli repositories=3 roles=8
 INFO  HTTP server listening port=3000
-INFO  Connected to Discord user=forgecord#1234
+INFO  Connected to Discord user=mergecord#1234
 ```
 
 Warnings at startup are deliberate and worth reading — they name features that
@@ -661,7 +661,7 @@ The database runs in WAL mode, so copying the file while the bot is running can
 capture an inconsistent snapshot. Use SQLite's own backup:
 
 ```console
-$ sqlite3 /var/lib/forgecord/forgecord.db ".backup '/backups/forgecord-$(date +%F).db'"
+$ sqlite3 /var/lib/mergecord/mergecord.db ".backup '/backups/mergecord-$(date +%F).db'"
 ```
 
 ### Upgrading
@@ -670,7 +670,7 @@ Pull the new image and recreate the container. From source instead:
 
 ```console
 $ git pull && npm ci && npm run build
-$ sudo systemctl restart forgecord
+$ sudo systemctl restart mergecord
 ```
 
 Migrations run automatically at startup and are forward-only. Back up first if

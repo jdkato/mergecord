@@ -7,7 +7,7 @@ import {
   type Interaction,
 } from "discord.js";
 
-import type { ForgecordConfig } from "../config/schema.js";
+import type { MergecordConfig } from "../config/schema.js";
 import { isRecentJoin } from "../onboarding/service.js";
 import { logger } from "../util/logger.js";
 import { buildCommands, buildModalHandlers } from "./commands/index.js";
@@ -26,7 +26,7 @@ const log = logger.child({ component: "discord" });
  * by ID is a REST call and needs no intent at all, which is what the rest of
  * the bot does.
  */
-export function createClient(config: Pick<ForgecordConfig, "onboarding">): Client {
+export function createClient(config: Pick<MergecordConfig, "onboarding">): Client {
   const intents = [GatewayIntentBits.Guilds];
   if (config.onboarding.welcomeChannel) intents.push(GatewayIntentBits.GuildMembers);
 

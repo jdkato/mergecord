@@ -425,7 +425,7 @@ roles:
 describe("the shipped minimal config", () => {
   // The starting point the guide hands people. It has to parse with no
   // environment set at all, or the very first step of setup fails.
-  const source = readFileSync(new URL("../../config/forgecord.minimal.yml", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../../config/mergecord.minimal.yml", import.meta.url), "utf8");
 
   it("parses with nothing configured", () => {
     const config = parseConfig(source, {});
@@ -449,7 +449,7 @@ describe("the shipped minimal config", () => {
 
 describe("the shipped example config", () => {
   // Guards against the documented config drifting away from the schema.
-  const source = readFileSync(new URL("../../config/forgecord.example.yml", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../../config/mergecord.example.yml", import.meta.url), "utf8");
 
   /** Every variable the example expects, matching .env.example. */
   const ENV = { DISCORD_GUILD_ID: "123456789", GITBOOK_SPACE_ID: "space-abc" };

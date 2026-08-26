@@ -124,7 +124,7 @@ export class LinkingService {
       headers: {
         accept: "application/vnd.github+json",
         authorization: `Bearer ${accessToken}`,
-        "user-agent": "forgecord",
+        "user-agent": "mergecord",
       },
     });
 

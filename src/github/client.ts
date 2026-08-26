@@ -1,7 +1,7 @@
 import { graphql } from "@octokit/graphql";
 import { Octokit } from "@octokit/rest";
 
-import type { ForgecordConfig } from "../config/schema.js";
+import type { MergecordConfig } from "../config/schema.js";
 import { logger } from "../util/logger.js";
 
 export interface ReleaseSummary {
@@ -50,7 +50,7 @@ export interface RepositoryStats {
   stars: number;
 }
 
-const USER_AGENT = "forgecord";
+const USER_AGENT = "mergecord";
 
 /**
  * Wraps the GitHub REST and GraphQL APIs with the multi-repository behaviour
@@ -66,7 +66,7 @@ export class GitHubClient {
   private readonly externalRepos: string[];
   private readonly log = logger.child({ component: "github" });
 
-  constructor(token: string, config: Pick<ForgecordConfig, "github">) {
+  constructor(token: string, config: Pick<MergecordConfig, "github">) {
     this.rest = new Octokit({ auth: token, userAgent: USER_AGENT });
     this.gql = graphql.defaults({ headers: { authorization: `token ${token}`, "user-agent": USER_AGENT } });
     this.org = config.github.organization;

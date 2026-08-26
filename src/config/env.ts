@@ -56,8 +56,8 @@ export function loadSecrets(env: NodeJS.ProcessEnv = process.env): Secrets {
     githubWebhookSecret: optional(env, "GITHUB_WEBHOOK_SECRET"),
     publicUrl: optional(env, "PUBLIC_URL")?.replace(/\/+$/, "") ?? null,
     httpPort,
-    databasePath: optional(env, "DATABASE_PATH") ?? "./forgecord.db",
-    configPath: optional(env, "CONFIG_PATH") ?? "./config/forgecord.yml",
+    databasePath: optional(env, "DATABASE_PATH") ?? "./mergecord.db",
+    configPath: optional(env, "CONFIG_PATH") ?? "./config/mergecord.yml",
     gitbookToken: optional(env, "GITBOOK_TOKEN"),
   };
 }

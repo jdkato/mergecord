@@ -1,4 +1,4 @@
-# Forgecord configuration for the Vale community server.
+# Mergecord configuration for the Vale community server.
 #
 # This file is meant to be committed. Secrets are read from the environment
 # instead (see .env.example), so nothing here is sensitive.
@@ -230,7 +230,7 @@ styles:
 #   site_url: https://docs.vale.sh
 
 escalation:
-  # Turning a Discord message into a GitHub issue is the one thing Forgecord
+  # Turning a Discord message into a GitHub issue is the one thing Mergecord
   # writes to GitHub, so it needs a GITHUB_TOKEN with issue write access.
   default_repository: vale
   allowed_roles:

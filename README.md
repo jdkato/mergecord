@@ -1,8 +1,8 @@
-# Forgecord
+# Mergecord
 
 **GitHub-native community management for open-source Discord servers.**
 
-Forgecord connects a Discord server to the places an open-source project
+Mergecord connects a Discord server to the places an open-source project
 actually lives — GitHub, GitHub Sponsors, and Open Collective — so that
 contribution and support are recognized in Discord automatically.
 
@@ -98,7 +98,7 @@ scopes and permissions:
 Message content is never read, so that intent is never requested.
 
 **One privileged intent is conditional.** If you set `onboarding.welcome_channel`,
-Forgecord requests `GUILD_MEMBERS` so it can see arrivals, and you must enable
+Mergecord requests `GUILD_MEMBERS` so it can see arrivals, and you must enable
 **Server Members Intent** in the developer portal under Bot → Privileged Gateway
 Intents. Leave the welcome channel unset and no privileged intent is requested
 at all — looking a member up by ID is a REST call that needs none.
@@ -107,17 +107,17 @@ Run **`/setup`** once the bot is online: it lists every channel and role your
 config names and which are missing, and `/setup create:true` creates them.
 
 **Move the bot's role above every role it manages** in Server Settings → Roles.
-Discord refuses role changes above the bot's own position. Forgecord reports
+Discord refuses role changes above the bot's own position. Mergecord reports
 any role it cannot manage at startup rather than failing quietly later.
 
 ### 3. Configure
 
 ```bash
-cp config/forgecord.example.yml config/forgecord.yml
+cp config/mergecord.example.yml config/mergecord.yml
 cp .env.example .env
 ```
 
-Edit both. `config/forgecord.yml` is meant to be committed; `.env` is not.
+Edit both. `config/mergecord.yml` is meant to be committed; `.env` is not.
 
 Create the Discord roles named in your config before starting the bot.
 
@@ -200,7 +200,7 @@ Each role can also carry `color` and `hoist`:
 
 `hoist` gives holders their own section in the member list. It matters more
 than it sounds: a grey, unhoisted role is recognition nobody can see, which
-defeats the point. Leave either field out and Forgecord never changes it, so a
+defeats the point. Leave either field out and Mergecord never changes it, so a
 role somebody styled by hand stays as they left it. `/setup create:true`
 applies both, to new roles and existing ones alike.
 
@@ -274,7 +274,7 @@ partial data, so an outage cannot look like everybody cancelling at once.
 `GITHUB_WEBHOOK_SECRET` set, anyone could forge project events, so the endpoint
 returns 503 rather than trusting them.
 
-**The first run seeds silently.** A project adopting Forgecord does not want
+**The first run seeds silently.** A project adopting Mergecord does not want
 several years of release history replayed into its channel, so the first
 release poll on a fresh database records what exists without announcing it.
 
@@ -394,7 +394,7 @@ Needs a `GITHUB_TOKEN` with write access, as escalation does.
 
 ## Events
 
-Point Forgecord at a project's event list and each upcoming entry becomes a
+Point Mergecord at a project's event list and each upcoming entry becomes a
 native Discord scheduled event — with an RSVP list, a reminder, and a slot in
 the server's Events tab.
 
@@ -427,7 +427,7 @@ someone deletes the Discord event, the next sync recreates it.
 ## Package registry
 
 Many projects keep a machine-readable list of community packages, plugins, or
-styles. Point Forgecord at it and three things follow: `/packages`, automatic
+styles. Point Mergecord at it and three things follow: `/packages`, automatic
 `Package Author` roles, and a feed post when something new is listed.
 
 ```yaml
@@ -463,7 +463,7 @@ announcing a project's entire existing registry.
 
 ## Documentation search
 
-Point Forgecord at a GitBook space and `/docs` searches it from Discord,
+Point Mergecord at a GitBook space and `/docs` searches it from Discord,
 returning ranked pages with matching excerpts and a breadcrumb.
 
 ```yaml
@@ -479,7 +479,7 @@ appearing only to say it is unavailable.
 **Set `site_url`.** The GitBook search API returns only `urls.app`, which
 points into the GitBook application — a reader without edit access hits a wall.
 `site_url` is what turns results into links a community member can actually
-open; the app URL is used only when nothing better exists. Forgecord warns at
+open; the app URL is used only when nothing better exists. Mergecord warns at
 startup if the space is configured without it.
 
 ## Escalating a discussion
@@ -500,7 +500,7 @@ escalation:
 
 Three things about this are deliberate:
 
-**It needs a token with write access.** Everything else in Forgecord works with
+**It needs a token with write access.** Everything else in Mergecord works with
 a read-only `GITHUB_TOKEN`. Escalation is the one thing that writes, so it needs
 issue write scope. A read-only token fails with a message saying exactly that
 rather than a bare 403 — it is the most likely misconfiguration here.
@@ -531,7 +531,7 @@ permission.
 
 ## The dashboard
 
-Point `discord.channels.status` at a channel and Forgecord keeps one message
+Point `discord.channels.status` at a channel and Mergecord keeps one message
 there up to date — latest release per repository, open issues and pull
 requests, help-wanted count, contributor and sponsor totals.
 

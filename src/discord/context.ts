@@ -1,7 +1,7 @@
 import type { Client, Guild, GuildMember, TextBasedChannel } from "discord.js";
 import { ChannelType } from "discord.js";
 
-import type { ForgecordConfig } from "../config/schema.js";
+import type { MergecordConfig } from "../config/schema.js";
 import type { DocsSearch } from "../gitbook/client.js";
 import type { GitHubClient } from "../github/client.js";
 import type { LinkingService } from "../identity/linking.js";
@@ -11,7 +11,7 @@ import { RoleResolver } from "./roles.js";
 
 /** Everything a command or job needs, assembled once at startup. */
 export interface BotContext {
-  config: ForgecordConfig;
+  config: MergecordConfig;
   store: Store;
   github: GitHubClient;
   openCollective: OpenCollectiveClient | null;

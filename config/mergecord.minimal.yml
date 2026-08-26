@@ -4,7 +4,7 @@
 # /project, /releases, /issues, /sponsors, and /help.
 #
 # Everything else — roles, sponsorship, docs search, the dashboard — is added
-# on top of this. See forgecord.example.yml for the full set.
+# on top of this. See mergecord.example.yml for the full set.
 
 project:
   name: Vale # CHANGE ME
