@@ -1,0 +1,88 @@
+# Forgecord configuration.
+#
+# This file is meant to be committed. Secrets are read from the environment
+# instead (see .env.example), so nothing here is sensitive.
+#
+# Any string may reference an environment variable as ${VAR} or ${VAR:-default}.
+
+project:
+  name: Vale
+  url: https://vale.sh
+
+github:
+  organization: vale-cli
+
+  # Contributions across every repository listed here roll up into one
+  # contributor profile, and releases from all of them flow into one channel.
+  repositories:
+    - vale
+    - vale-ls
+    - vale-action
+
+# Optional. Remove this block if the project does not use Open Collective.
+opencollective:
+  slug: vale
+
+discord:
+  guild_id: "${DISCORD_GUILD_ID}"
+
+  # Channels may be given as names or IDs. Omit any you do not want used.
+  channels:
+    releases: releases
+    project_feed: project-feed
+
+# Roles are a map of your own keys to how each is earned. Discord role names
+# are matched case-insensitively, and the roles must already exist in the
+# server, with the bot's own role positioned above them.
+roles:
+  # Awarded automatically once a pull request is merged in any configured
+  # repository. Permanent by default: contribution history does not expire.
+  contributor:
+    name: Contributor
+    github:
+      merged_pr: true
+      # Raise this if a single merged PR should not be enough.
+      minimum_merged_prs: 1
+
+  # Active recurring sponsorship through either provider. Revoked
+  # automatically when the sponsorship lapses.
+  sponsor:
+    name: Sponsor
+    github_sponsors: true
+    open_collective: true
+
+  # An optional higher tier. The threshold is whole currency units per month,
+  # summed across the providers listed above, so splitting support between
+  # platforms is not penalised.
+  gold_sponsor:
+    name: Gold Sponsor
+    github_sponsors: true
+    open_collective: true
+    minimum_monthly: 100
+
+  # Maintainer-assigned only. Reconciliation never adds or removes these on
+  # its own; use /recognize and /unrecognize.
+  maintainer:
+    name: Maintainer
+    manual: true
+
+  package_author:
+    name: Package Author
+    manual: true
+
+  community_helper:
+    name: Community Helper
+    manual: true
+
+schedule:
+  # How often to re-derive every linked member's roles from GitHub and the
+  # funding providers. This is what repairs state after a missed webhook.
+  reconcile: 1h
+
+  # How often to check for releases that arrived without a webhook.
+  releases: 15m
+
+privacy:
+  # Sponsorship amounts are never displayed while this is false. They are
+  # still stored, because tier thresholds have to be evaluated somehow.
+  public_sponsor_amounts: false

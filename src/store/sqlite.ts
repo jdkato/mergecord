@@ -362,6 +362,30 @@ export class SqliteStore implements Store {
     return result.changes > 0;
   }
 
+  async unmarkReleaseAnnounced(repository: string, releaseId: number): Promise<void> {
+    this.db
+      .prepare("DELETE FROM announced_releases WHERE repository = ? AND release_id = ?")
+      .run(repository, releaseId);
+  }
+
+  async markPullRequestRecorded(repository: string, number: number): Promise<boolean> {
+    const result = this.db
+      .prepare(
+        `INSERT INTO recorded_pull_requests (repository, number, recorded_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT (repository, number) DO NOTHING`,
+      )
+      .run(repository, number, toEpoch(new Date()));
+    return result.changes > 0;
+  }
+
+  async hasAnnouncedReleases(): Promise<boolean> {
+    const row = this.db
+      .prepare("SELECT EXISTS (SELECT 1 FROM announced_releases) AS present")
+      .get() as { present: number };
+    return row.present === 1;
+  }
+
   /* OAuth ---------------------------------------------------------------- */
 
   async createOAuthState(state: OAuthState): Promise<void> {

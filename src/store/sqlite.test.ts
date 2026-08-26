@@ -156,6 +156,27 @@ describe("announcement claims", () => {
     assert.equal(await store.markReleaseAnnounced("vale", 1), false);
     assert.equal(await store.markReleaseAnnounced("vale-ls", 1), true);
   });
+
+  it("makes a released claim available again", async () => {
+    await store.markReleaseAnnounced("vale", 1);
+    await store.unmarkReleaseAnnounced("vale", 1);
+
+    // A failed announcement must be retryable rather than silently lost.
+    assert.equal(await store.markReleaseAnnounced("vale", 1), true);
+  });
+
+  it("reports whether any release has been announced", async () => {
+    assert.equal(await store.hasAnnouncedReleases(), false);
+    await store.markReleaseAnnounced("vale", 1);
+    assert.equal(await store.hasAnnouncedReleases(), true);
+  });
+
+  it("counts a merged pull request only once across redeliveries", async () => {
+    assert.equal(await store.markPullRequestRecorded("vale", 742), true);
+    assert.equal(await store.markPullRequestRecorded("vale", 742), false);
+    // The same number in a different repository is a different pull request.
+    assert.equal(await store.markPullRequestRecorded("vale-ls", 742), true);
+  });
 });
 
 describe("oauth states", () => {

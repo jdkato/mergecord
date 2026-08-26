@@ -88,6 +88,22 @@ export interface Store {
   /* Announcements -------------------------------------------------------- */
   markMilestoneAnnounced(githubUserId: number, milestone: number): Promise<boolean>;
   markReleaseAnnounced(repository: string, releaseId: number): Promise<boolean>;
+  /**
+   * Releases a release claim so a later poll can retry it. Used when the
+   * announcement itself fails after the claim was taken.
+   */
+  unmarkReleaseAnnounced(repository: string, releaseId: number): Promise<void>;
+  /**
+   * Claims a merged pull request for counting. Returns false if it was already
+   * counted, which is what keeps a redelivered webhook from double-counting.
+   */
+  markPullRequestRecorded(repository: string, number: number): Promise<boolean>;
+  /**
+   * Whether any release has ever been announced. A fresh database answers
+   * false, which is how the release poller knows to seed silently rather than
+   * replaying a project's entire release history into Discord.
+   */
+  hasAnnouncedReleases(): Promise<boolean>;
 
   /* OAuth ---------------------------------------------------------------- */
   createOAuthState(state: OAuthState): Promise<void>;

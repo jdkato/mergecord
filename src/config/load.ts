@@ -6,9 +6,10 @@ import { z } from "zod";
 import { ConfigError, configSchema, normalize, type ForgecordConfig } from "./schema.js";
 
 /**
- * Expands `${VAR}` and `${VAR:-fallback}` references inside string scalars so
- * that a committed config can point at deployment-specific values without
- * hardcoding them.
+ * Expands `${VAR}` and `${VAR:-fallback}` references in a single string.
+ *
+ * Applied to parsed values rather than to raw file text, so that a `${...}`
+ * written inside a YAML comment is left alone.
  */
 export function interpolate(source: string, env: NodeJS.ProcessEnv = process.env): string {
   return source.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g, (_match, name: string, fallback?: string) => {
@@ -22,6 +23,20 @@ export function interpolate(source: string, env: NodeJS.ProcessEnv = process.env
   });
 }
 
+/** Recursively expands environment references in every string in the document. */
+export function interpolateValues(value: unknown, env: NodeJS.ProcessEnv = process.env): unknown {
+  if (typeof value === "string") return interpolate(value, env);
+  if (Array.isArray(value)) return value.map((entry) => interpolateValues(entry, env));
+
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, interpolateValues(entry, env)]),
+    );
+  }
+
+  return value;
+}
+
 /** Renders zod issues as a config-shaped error rather than a stack trace. */
 function describe(error: z.ZodError): string {
   const lines = error.issues.map((issue) => {
@@ -32,11 +47,9 @@ function describe(error: z.ZodError): string {
 }
 
 export function parseConfig(source: string, env: NodeJS.ProcessEnv = process.env): ForgecordConfig {
-  const expanded = interpolate(source, env);
-
   let document: unknown;
   try {
-    document = parseYaml(expanded);
+    document = parseYaml(source);
   } catch (cause) {
     throw new ConfigError(`Could not parse config as YAML: ${(cause as Error).message}`);
   }
@@ -45,7 +58,7 @@ export function parseConfig(source: string, env: NodeJS.ProcessEnv = process.env
     throw new ConfigError("Config file is empty or is not a YAML mapping");
   }
 
-  const result = configSchema.safeParse(document);
+  const result = configSchema.safeParse(interpolateValues(document, env));
   if (!result.success) throw new ConfigError(describe(result.error));
 
   return normalize(result.data);

@@ -59,6 +59,13 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (github_user_id, milestone)
   );
 
+  CREATE TABLE recorded_pull_requests (
+    repository  TEXT NOT NULL,
+    number      INTEGER NOT NULL,
+    recorded_at INTEGER NOT NULL,
+    PRIMARY KEY (repository, number)
+  );
+
   CREATE TABLE announced_releases (
     repository   TEXT NOT NULL,
     release_id   INTEGER NOT NULL,

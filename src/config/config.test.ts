@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
 import { interpolate, parseConfig } from "./load.js";
@@ -31,6 +32,43 @@ describe("interpolate", () => {
 
   it("fails loudly when a reference cannot be resolved", () => {
     assert.throws(() => interpolate("token: ${MISSING}", {}), ConfigError);
+  });
+});
+
+describe("interpolation boundaries", () => {
+  it("ignores a reference written inside a YAML comment", () => {
+    const source = `${MINIMAL}
+# Any string may use \${VAR} or \${VAR:-default}.
+`;
+    assert.doesNotThrow(() => parseConfig(source, {}));
+  });
+
+  it("expands references inside values, including list entries", () => {
+    const source = `
+project:
+  name: \${PROJECT_NAME}
+github:
+  organization: vale-cli
+  repositories:
+    - \${MAIN_REPO}
+    - vale-ls
+discord:
+  guild_id: "\${GUILD}"
+`;
+    const config = parseConfig(source, {
+      PROJECT_NAME: "Vale",
+      MAIN_REPO: "vale",
+      GUILD: "42",
+    });
+
+    assert.equal(config.project.name, "Vale");
+    assert.deepEqual(config.github.repositories, ["vale", "vale-ls"]);
+    assert.equal(config.discord.guildId, "42");
+  });
+
+  it("still fails when a value references something unset", () => {
+    const source = MINIMAL.replace("vale-cli", "${MISSING_ORG}");
+    assert.throws(() => parseConfig(source, {}), /MISSING_ORG/);
   });
 });
 
@@ -189,5 +227,36 @@ roles:
         ),
       /no "opencollective.slug" is configured/,
     );
+  });
+});
+
+describe("the shipped example config", () => {
+  // Guards against the documented config drifting away from the schema.
+  const source = readFileSync(new URL("../../config/forgecord.example.yml", import.meta.url), "utf8");
+
+  it("parses with the environment it documents", () => {
+    const config = parseConfig(source, { DISCORD_GUILD_ID: "123456789" });
+
+    assert.equal(config.project.name, "Vale");
+    assert.equal(config.discord.guildId, "123456789");
+    assert.deepEqual(config.github.repositories, ["vale", "vale-ls", "vale-action"]);
+  });
+
+  it("defines every role kind the bot supports", () => {
+    const config = parseConfig(source, { DISCORD_GUILD_ID: "1" });
+    const kinds = new Set(config.roles.map((role) => role.criterion.kind));
+
+    assert.deepEqual([...kinds].sort(), ["contribution", "manual", "sponsor"]);
+  });
+
+  it("makes Contributor permanent and Sponsor revocable", () => {
+    const config = parseConfig(source, { DISCORD_GUILD_ID: "1" });
+
+    assert.equal(config.roles.find((role) => role.key === "contributor")?.permanent, true);
+    assert.equal(config.roles.find((role) => role.key === "sponsor")?.permanent, false);
+  });
+
+  it("fails helpfully when the documented environment is missing", () => {
+    assert.throws(() => parseConfig(source, {}), /DISCORD_GUILD_ID/);
   });
 });
