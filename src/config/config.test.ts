@@ -371,6 +371,31 @@ roles:
   });
 });
 
+describe("the shipped minimal config", () => {
+  // The starting point the guide hands people. It has to parse with no
+  // environment set at all, or the very first step of setup fails.
+  const source = readFileSync(new URL("../../config/forgecord.minimal.yml", import.meta.url), "utf8");
+
+  it("parses with nothing configured", () => {
+    const config = parseConfig(source, {});
+
+    assert.equal(config.github.repositories.length >= 1, true);
+    assert.match(config.discord.guildId, /^\d+$/);
+  });
+
+  it("enables no optional feature, so a first run cannot half-work", () => {
+    const config = parseConfig(source, {});
+
+    assert.deepEqual(config.roles, []);
+    assert.equal(config.gitbook, undefined);
+    assert.equal(config.packages, undefined);
+    assert.equal(config.showcase, undefined);
+    assert.equal(config.faq, undefined);
+    assert.equal(config.events, undefined);
+    assert.equal(config.openCollective, undefined);
+  });
+});
+
 describe("the shipped example config", () => {
   // Guards against the documented config drifting away from the schema.
   const source = readFileSync(new URL("../../config/forgecord.example.yml", import.meta.url), "utf8");
