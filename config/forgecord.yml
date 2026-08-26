@@ -27,6 +27,25 @@ github:
     - vale-ls
     - vale-action
 
+    # The site and docs, and the style registry — documentation and registry
+    # contributions are contributions.
+    - vale.sh
+    - packages
+
+    # First-party styles. Their contributors earn Contributor, and their
+    # releases flow into the releases channel like any other.
+    - Google
+    - Microsoft
+    - Harper
+    - IBM
+    - MDX
+    - Hugo
+    - Joblint
+    - alex
+    - proselint
+    - readability
+    - write-good
+
   # Repositories outside the organization, tracked so that work on the wider
   # ecosystem can earn a knowledge role. Contributions here never count
   # towards project contribution totals or the Contributor role.
@@ -72,16 +91,6 @@ roles:
     hoist: true
     github_sponsors: true
     open_collective: true
-
-  # Tiers stack: someone giving 100 a month holds both Sponsor and
-  # Gold Sponsor, since both criteria are satisfied.
-  gold_sponsor:
-    name: Gold Sponsor
-    color: "#FEE75C"
-    hoist: true
-    github_sponsors: true
-    open_collective: true
-    minimum_monthly: 100
 
   # Scoped to one repository, so it marks where somebody has worked rather
   # than recognizing them for contributing generally. Deliberately not

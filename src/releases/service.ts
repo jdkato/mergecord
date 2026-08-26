@@ -63,15 +63,25 @@ async function createDiscussionThread(
   }
 }
 
+/** Set once per repository, so a repo added to the config later seeds too. */
+const seededKey = (repository: string) => `releases:seeded:${repository}`;
+
 /**
  * Announces any release that has not been announced yet.
  *
- * The first run on a fresh database seeds silently: a project adopting the bot
- * should not have several years of releases replayed into its channel.
+ * Seeding is per repository, not per database: the first time a repository is
+ * seen — on a fresh install or because the config grew — its existing
+ * releases are claimed silently. A project adding a repository with years of
+ * releases should not have them replayed into its channel any more than a
+ * project adopting the bot should.
  */
 export async function pollReleases(ctx: BotContext): Promise<{ announced: number; seeded: number }> {
-  const seeding = !(await ctx.store.hasAnnouncedReleases());
-  const releases = await ctx.github.listRecentReleases(seeding ? 100 : 5);
+  const seedingRepos = new Set<string>();
+  for (const repository of ctx.github.repositories) {
+    if ((await ctx.store.getState(seededKey(repository))) === null) seedingRepos.add(repository);
+  }
+
+  const releases = await ctx.github.listRecentReleases(seedingRepos.size > 0 ? 100 : 5);
 
   const result = { announced: 0, seeded: 0 };
 
@@ -84,7 +94,7 @@ export async function pollReleases(ctx: BotContext): Promise<{ announced: number
     const claimed = await ctx.store.markReleaseAnnounced(release.repository, release.id);
     if (!claimed) continue;
 
-    if (seeding) {
+    if (seedingRepos.has(release.repository)) {
       result.seeded += 1;
       continue;
     }
@@ -107,8 +117,15 @@ export async function pollReleases(ctx: BotContext): Promise<{ announced: number
     }
   }
 
+  for (const repository of seedingRepos) {
+    await ctx.store.setState(seededKey(repository), new Date().toISOString());
+  }
+
   if (result.seeded > 0) {
-    log.info("Seeded existing releases without announcing them", { count: result.seeded });
+    log.info("Seeded existing releases without announcing them", {
+      count: result.seeded,
+      repositories: [...seedingRepos],
+    });
   }
 
   return result;
