@@ -48,8 +48,8 @@ const roleDefinition = z.object({
   open_collective: z.boolean().default(false),
   /**
    * Minimum recurring monthly support, in whole currency units, for a sponsor
-   * tier. Compared against the highest single active sponsorship a person
-   * holds across providers.
+   * tier. Compared against a person's combined recurring monthly support
+   * across every provider the role accepts.
    */
   minimum_monthly: z.number().nonnegative().optional(),
 });
