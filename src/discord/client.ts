@@ -7,6 +7,7 @@ import {
   type Interaction,
 } from "discord.js";
 
+import type { ForgecordConfig } from "../config/schema.js";
 import { isRecentJoin } from "../onboarding/service.js";
 import { logger } from "../util/logger.js";
 import { buildCommands, buildModalHandlers } from "./commands/index.js";
@@ -17,11 +18,19 @@ import { welcomeEmbed } from "./embeds.js";
 const log = logger.child({ component: "discord" });
 
 /**
- * The bot needs no privileged intents: it reacts to slash commands and to
- * GitHub events, never to message content.
+ * Message content is never read, so that intent is never requested.
+ *
+ * GuildMembers is privileged and has to be switched on in the Discord
+ * developer portal, so it is only requested when something actually needs it.
+ * Only the welcome handler does: it listens for arrivals. Looking a member up
+ * by ID is a REST call and needs no intent at all, which is what the rest of
+ * the bot does.
  */
-export function createClient(): Client {
-  return new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] });
+export function createClient(config: Pick<ForgecordConfig, "onboarding">): Client {
+  const intents = [GatewayIntentBits.Guilds];
+  if (config.onboarding.welcomeChannel) intents.push(GatewayIntentBits.GuildMembers);
+
+  return new Client({ intents });
 }
 
 export function registerInteractionHandler(ctx: BotContext): void {

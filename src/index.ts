@@ -38,7 +38,7 @@ async function main(): Promise<void> {
     ? new OpenCollectiveClient(config.openCollective.slug, process.env.OPENCOLLECTIVE_API_KEY ?? null)
     : null;
 
-  const client = createClient();
+  const client = createClient(config);
 
   const linking =
     secrets.githubOAuth && secrets.publicUrl
