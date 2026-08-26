@@ -93,7 +93,13 @@ scopes and permissions:
 - Permissions: Manage Roles, Send Messages, Embed Links, Create Public Threads,
   Manage Threads, and Manage Events if you enable event syncing
 
-No privileged intents are needed — Forgecord never reads message content.
+Message content is never read, so that intent is never requested.
+
+**One privileged intent is conditional.** If you set `onboarding.welcome_channel`,
+Forgecord requests `GUILD_MEMBERS` so it can see arrivals, and you must enable
+**Server Members Intent** in the developer portal under Bot → Privileged Gateway
+Intents. Leave the welcome channel unset and no privileged intent is requested
+at all — looking a member up by ID is a REST call that needs none.
 
 **Move the bot's role above every role it manages** in Server Settings → Roles.
 Discord refuses role changes above the bot's own position. Forgecord reports
@@ -125,6 +131,10 @@ choices from your config.
 ```bash
 npm start
 ```
+
+For hosting options, a Dockerfile, systemd and Fly.io examples, backup
+guidance, and the failure modes worth recognizing, see
+**[docs/deploying.md](docs/deploying.md)**.
 
 ### 6. Add the GitHub webhook (optional but recommended)
 
