@@ -89,6 +89,7 @@ roles:
   # into a directory nobody reads.
   language_server:
     name: Language Server
+    color: "#1ABC9C"
     github:
       merged_pr: true
       repositories:
@@ -96,6 +97,7 @@ roles:
 
   ecosystem:
     name: Ecosystem
+    color: "#3498DB"
     github:
       merged_pr: true
       repositories:
@@ -121,11 +123,13 @@ roles:
   # registry below. Permanent by default, like contribution roles.
   package_author:
     name: Package Author
+    color: "#9B59B6"
     packages: true
     minimum_packages: 1
 
   community_helper:
     name: Community Helper
+    color: "#ED4245"
     manual: true
 
 # Lets maintainers fold a good Discord answer back into the docs FAQ as a
