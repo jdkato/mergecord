@@ -64,6 +64,7 @@ has one unified profile.
 | `/docs [query]` | anyone | Search the documentation (needs GitBook configured) |
 | `/packages [tag]` | anyone | Browse the package registry (needs a registry configured) |
 | `/help` | anyone | Command overview |
+| `/setup` | Manage Server | List missing channels and roles, and create them |
 | `/recognize` | Manage Roles | Grant a role for work GitHub cannot measure |
 | `/unrecognize` | Manage Roles | Withdraw a manual grant |
 
@@ -91,7 +92,8 @@ scopes and permissions:
 
 - Scopes: `bot`, `applications.commands`
 - Permissions: Manage Roles, Send Messages, Embed Links, Create Public Threads,
-  Manage Threads, and Manage Events if you enable event syncing
+  Manage Threads, Manage Channels if you want `/setup` to create channels, and
+  Manage Events if you enable event syncing
 
 Message content is never read, so that intent is never requested.
 
@@ -100,6 +102,9 @@ Forgecord requests `GUILD_MEMBERS` so it can see arrivals, and you must enable
 **Server Members Intent** in the developer portal under Bot → Privileged Gateway
 Intents. Leave the welcome channel unset and no privileged intent is requested
 at all — looking a member up by ID is a REST call that needs none.
+
+Run **`/setup`** once the bot is online: it lists every channel and role your
+config names and which are missing, and `/setup create:true` creates them.
 
 **Move the bot's role above every role it manages** in Server Settings → Roles.
 Discord refuses role changes above the bot's own position. Forgecord reports
