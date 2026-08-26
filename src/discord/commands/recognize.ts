@@ -48,6 +48,7 @@ export function buildRecognizeCommand(ctx: BotContext): Command {
   const choices = roleChoices(ctx);
 
   return {
+    kind: "chat",
     name: "recognize",
 
     toJSON() {
@@ -118,6 +119,7 @@ export function buildUnrecognizeCommand(ctx: BotContext): Command {
   const choices = roleChoices(ctx);
 
   return {
+    kind: "chat",
     name: "unrecognize",
 
     toJSON() {

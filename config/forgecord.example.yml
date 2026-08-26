@@ -82,6 +82,28 @@ roles:
     name: Community Helper
     manual: true
 
+escalation:
+  # Turning a Discord message into a GitHub issue is the one thing Forgecord
+  # writes to GitHub, so it needs a GITHUB_TOKEN with issue write access.
+  # Everything else works with a read-only token.
+
+  # Repository new issues go to unless the maintainer picks another. With a
+  # single configured repository this is unnecessary.
+  default_repository: vale
+
+  # Discord roles allowed to escalate. Leave empty to gate on the Manage
+  # Messages permission instead.
+  allowed_roles:
+    - Maintainer
+
+  # Applied to every issue opened this way.
+  labels:
+    - from-discord
+
+  # Link the issue back to the originating Discord message. Turn this off if
+  # the server's channels are not public.
+  link_back: true
+
 feed:
   # Merged pull requests carrying any of these labels get a post in the project
   # feed. Empty by default: routine merges should not reach Discord, so this is

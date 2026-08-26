@@ -79,6 +79,28 @@ export const configSchema = z.object({
 
   roles: z.record(z.string().min(1), roleDefinition).default({}),
 
+  escalation: z
+    .object({
+      /**
+       * Repository new issues go to unless the maintainer picks another.
+       * Must be one of `github.repositories`.
+       */
+      default_repository: repoName.optional(),
+      /**
+       * Discord role names permitted to escalate. Empty means the command's
+       * own Manage Messages requirement is the only gate.
+       */
+      allowed_roles: z.array(z.string().min(1)).default([]),
+      /** Labels applied to every issue opened this way. */
+      labels: z.array(z.string().min(1)).default([]),
+      /**
+       * Include a link back to the originating Discord message. Turn this off
+       * for a server whose channels are not public.
+       */
+      link_back: z.boolean().default(true),
+    })
+    .prefault({}),
+
   feed: z
     .object({
       /**
@@ -155,6 +177,13 @@ export interface ForgecordConfig {
     channels: { releases?: string; projectFeed?: string; status?: string };
   };
   roles: RoleConfig[];
+  escalation: {
+    /** Null when no default is configured and the project has several repos. */
+    defaultRepository: string | null;
+    allowedRoles: string[];
+    labels: string[];
+    linkBack: boolean;
+  };
   feed: { significantPrLabels: string[]; announceNewSponsors: boolean };
   dashboard: { helpWantedLabel: string };
   schedule: { reconcileMs: number; releasesMs: number; dashboardMs: number };
@@ -219,6 +248,14 @@ export function normalize(raw: RawConfig): ForgecordConfig {
     );
   }
 
+  const defaultRepo = raw.escalation.default_repository;
+  if (defaultRepo && !raw.github.repositories.includes(defaultRepo)) {
+    throw new ConfigError(
+      `escalation.default_repository is ${JSON.stringify(defaultRepo)}, which is not listed in ` +
+        "github.repositories",
+    );
+  }
+
   const needsOpenCollective = roles.some(
     (role) => role.criterion.kind === "sponsor" && role.criterion.providers.includes("open_collective"),
   );
@@ -240,6 +277,16 @@ export function normalize(raw: RawConfig): ForgecordConfig {
       },
     },
     roles,
+    escalation: {
+      // With a single repository there is nothing to choose, so it doubles as
+      // the default without needing to be configured.
+      defaultRepository:
+        raw.escalation.default_repository ??
+        (raw.github.repositories.length === 1 ? raw.github.repositories[0]! : null),
+      allowedRoles: raw.escalation.allowed_roles,
+      labels: raw.escalation.labels,
+      linkBack: raw.escalation.link_back,
+    },
     feed: {
       // Compared case-insensitively; GitHub labels are not case-normalized.
       significantPrLabels: raw.feed.significant_pr_labels.map((label) => label.toLowerCase()),

@@ -8,6 +8,7 @@ import type { Command } from "./types.js";
 const log = logger.child({ command: "link" });
 
 export const linkCommand: Command = {
+  kind: "chat",
   name: "link",
 
   toJSON() {
@@ -52,6 +53,7 @@ export const linkCommand: Command = {
 };
 
 export const unlinkCommand: Command = {
+  kind: "chat",
   name: "unlink",
 
   toJSON() {
