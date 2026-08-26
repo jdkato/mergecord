@@ -7,6 +7,7 @@ import {
   significantPullRequestView,
   v2Payload,
 } from "../discord/embeds.js";
+import { syncPackages } from "../packages/service.js";
 import { announceRelease } from "../releases/service.js";
 import { reconcileMember } from "../jobs/reconcile.js";
 import { logger } from "../util/logger.js";
@@ -68,6 +69,19 @@ async function handleMergedPullRequest(
   ctx: BotContext,
   event: Extract<WebhookEvent, { kind: "pull_request_merged" }>,
 ): Promise<void> {
+  // A merge into the registry repository changes the registry: re-read it
+  // now, so a newly listed package is announced on the merge instead of on
+  // the next hourly sweep.
+  if (event.repository === ctx.config.packages?.repository) {
+    try {
+      await syncPackages(ctx);
+    } catch (error) {
+      log.warn("Could not sync the registry after a merge into it", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   if (!event.author) return;
 
   // GitHub redelivers on failure, and a redelivery must not count the same
