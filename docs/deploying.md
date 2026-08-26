@@ -33,7 +33,11 @@ Still in the portal: **OAuth2** → **URL Generator**.
 
 - Scopes: tick `bot` and `applications.commands`
 - Bot permissions: tick **Manage Roles**, **Send Messages**, **Embed Links**,
-  **Create Public Threads**, **Manage Threads**
+  **Create Public Threads**, **Manage Threads**, and **Manage Channels**
+
+> **Manage Channels** is only used by `/setup create:true`, which creates the
+> channels your config names. Leave it off if you would rather make them
+> yourself; `/setup` still tells you which are missing.
 
 Open the generated URL, pick your server, authorize.
 
@@ -101,18 +105,16 @@ and why — they are not errors.
 
 If `/project` answers, the hard part is done. Everything else adds to this.
 
-### Stage 2 — the Contributor role
+### Stage 2 — roles and channels
 
-**1. Create a Discord role** called `Contributor` (Server Settings → Roles).
-
-**2. Move the bot's own role above it.** Drag Forgecord's role up the list so it
-sits above `Contributor`. Discord refuses to assign any role above the bot's
-own position, and this is the single most common reason roles silently never
-appear.
-
-**3. Add it to `config/forgecord.yml`:**
+**1. Add a role and a channel to `config/forgecord.yml`:**
 
 ```yaml
+discord:
+  guild_id: "..." # already set
+  channels:
+    releases: releases
+
 roles:
   contributor:
     name: Contributor
@@ -120,10 +122,39 @@ roles:
       merged_pr: true
 ```
 
-**4. Restart** (`Ctrl-C`, then `npm start`).
+**2. Restart** (`Ctrl-C`, then `npm start`), and re-register commands once so
+`/setup` appears:
 
-**Check:** the startup logs should *not* warn about missing or unmanageable
-roles. Nobody gets the role yet — that needs account linking, which is Stage 4.
+```console
+$ npm run register-commands
+```
+
+**3. Run `/setup` in Discord.** It lists every channel and role your config
+names, and says which are missing:
+
+```
+Channels
+❌ `releases` — Release announcements, with a discussion thread each
+
+Roles
+❌ Contributor — does not exist
+
+Next
+Run /setup create:true and I will create what is missing.
+```
+
+**4. Run `/setup create:true`.** The bot creates the missing channel and role.
+Roles are created with no permissions at the bottom of the list, which also
+puts them below the bot's own role so it can actually assign them.
+
+> If you would rather create them by hand, do — then **drag Forgecord's role
+> above `Contributor`** in Server Settings → Roles. Discord refuses to assign
+> any role above the bot's own, and that is the single most common reason roles
+> silently never appear. `/setup` flags it with a ⚠️ if it happens.
+
+**Check:** `/setup` comes back with everything ✅ and *Everything this
+configuration needs is in place.* Nobody has the role yet — that needs account
+linking, which is Stage 4.
 
 ### Stage 3 — put it on a server
 
@@ -200,8 +231,9 @@ Everything else is optional and independent. Copy the block you want from
 | Discord → GitHub issues | `escalation` | token with **write** access |
 | Showcase and FAQ promotion | `showcase`, `faq` | token with **write** access |
 
-Add them one at a time and restart between each. If something does not appear,
-the startup logs will say why before you have to go looking.
+Add them one at a time and restart between each. Then run `/setup` — anything a
+new block needs and does not have shows up there, and `/setup create:true`
+makes the channels and roles it names.
 
 ---
 

@@ -8,6 +8,7 @@ import { linkCommand, unlinkCommand } from "./link.js";
 import { packagesCommand } from "./packages.js";
 import { issuesCommand, projectCommand, releasesCommand, sponsorsCommand } from "./project.js";
 import { buildRecognizeCommand, buildUnrecognizeCommand } from "./recognize.js";
+import { setupCommand } from "./setup.js";
 import { showcaseCommand, showcaseModalHandler } from "./showcase.js";
 import type { Command, ModalHandler } from "./types.js";
 
@@ -28,6 +29,7 @@ export function buildCommands(ctx: BotContext): Command[] {
     issuesCommand,
     sponsorsCommand,
     helpCommand,
+    setupCommand,
   ];
 
   // Only offered when the backing integration is configured, so a command
