@@ -20,6 +20,12 @@ github:
     - vale-ls
     - vale-action
 
+  # Repositories outside the organization, tracked so that work on the wider
+  # ecosystem can earn a knowledge role. Contributions here never count
+  # towards project contribution totals or the Contributor role.
+  external_repositories:
+    - redhat-documentation/vale-at-red-hat
+
 # Optional. Remove this block if the project does not use Open Collective.
 opencollective:
   slug: vale
@@ -67,6 +73,24 @@ roles:
     github_sponsors: true
     open_collective: true
     minimum_monthly: 100
+
+  # Scoped to one repository, so it marks where somebody has worked rather
+  # than recognizing them for contributing generally. Several of these give a
+  # server a usable "who knows this area" signal.
+  language_server:
+    name: Language Server
+    github:
+      merged_pr: true
+      repositories:
+        - vale-ls
+
+  # A scope may name a third-party repository listed above.
+  ecosystem:
+    name: Ecosystem
+    github:
+      merged_pr: true
+      repositories:
+        - redhat-documentation/vale-at-red-hat
 
   # Maintainer-assigned only. Reconciliation never adds or removes these on
   # its own; use /recognize and /unrecognize.

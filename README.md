@@ -33,6 +33,8 @@ Discord a useful interface to the project itself.
   already answer get a link instead of a retype.
 - **Recognizes package authors** from the project's own registry, and announces
   newly listed packages.
+- **Marks who knows which area** through repository-scoped roles, including
+  third-party ecosystem repositories.
 - **Publishes project events as native Discord scheduled events**, so office
   hours get RSVPs and reminders.
 - **Promotes showcase posts into a pull request** adding the project to its own
@@ -168,6 +170,43 @@ There are three kinds of criteria:
 
 Roles are independent rather than hierarchical, so someone can be a
 `Contributor` and a `Sponsor` at once.
+
+### Knowledge roles
+
+A contribution role can be scoped to particular repositories, which turns it
+from recognition into a marker of *where* somebody has worked — useful for
+answering "who knows the language server?" in a server of any size.
+
+```yaml
+github:
+  repositories: [vale, vale-ls, vale-action]
+  external_repositories:
+    - redhat-documentation/vale-at-red-hat
+
+roles:
+  language_server:
+    name: Language Server
+    github:
+      merged_pr: true
+      repositories: [vale-ls]
+
+  ecosystem:
+    name: Ecosystem
+    github:
+      merged_pr: true
+      repositories: [redhat-documentation/vale-at-red-hat]
+```
+
+`external_repositories` tracks work outside the organization — ecosystem
+projects, third-party integrations, community styles. **That work never counts
+towards project contribution totals or an unscoped `Contributor` role.**
+Maintaining a third-party integration tells you someone knows the area; it is
+not the same as contributing to the project, and conflating the two would
+inflate both the dashboard and people's profiles. `/contributor` shows it under
+"Also works on", separate from their contributions.
+
+Where GitHub cannot see it at all, `/recognize` still grants any of these by
+hand.
 
 Any string in the config may reference an environment variable as `${VAR}` or
 `${VAR:-default}`. References inside YAML comments are left alone.

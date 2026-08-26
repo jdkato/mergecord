@@ -26,6 +26,23 @@ const repoName = z
   .min(1)
   .regex(/^[A-Za-z0-9._-]+$/, "Expected a bare repository name, without the owner prefix");
 
+/**
+ * A repository outside the project's own organization, written `owner/name`.
+ *
+ * These are stored and referenced in their qualified form throughout, which is
+ * also what distinguishes them from the project's own repositories: a name
+ * containing a slash is external.
+ */
+const externalRepoName = z
+  .string()
+  .min(1)
+  .regex(/^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/, 'Expected an external repository as "owner/name"');
+
+/** True for a repository outside the project's own organization. */
+export function isExternalRepository(repository: string): boolean {
+  return repository.includes("/");
+}
+
 const roleDefinition = z.object({
   /** The Discord role name. Matched case-insensitively against the guild's roles. */
   name: z.string().min(1),
@@ -37,6 +54,12 @@ const roleDefinition = z.object({
     .object({
       merged_pr: z.boolean().default(false),
       minimum_merged_prs: z.number().int().positive().default(1),
+      /**
+       * Restricts the role to contributions in these repositories, turning it
+       * from recognition into a marker of where somebody has worked. Omit to
+       * count every project repository.
+       */
+      repositories: z.array(z.string().min(1)).optional(),
     })
     .optional(),
   github_sponsors: z.boolean().default(false),
@@ -61,6 +84,12 @@ export const configSchema = z.object({
   github: z.object({
     organization: z.string().min(1),
     repositories: z.array(repoName).min(1),
+    /**
+     * Repositories outside the organization to track for knowledge roles —
+     * ecosystem projects, third-party integrations, community styles.
+     * Contributions here never count towards project contribution totals.
+     */
+    external_repositories: z.array(externalRepoName).default([]),
   }),
 
   opencollective: z
@@ -227,7 +256,7 @@ export type SponsorProvider = "github_sponsors" | "open_collective";
 /** How a role is earned, resolved from the declarative YAML flags. */
 export type RoleCriterion =
   | { kind: "manual" }
-  | { kind: "contribution"; minimumMergedPrs: number }
+  | { kind: "contribution"; minimumMergedPrs: number; repositories: string[] | null }
   | { kind: "sponsor"; providers: SponsorProvider[]; minimumMonthlyCents: number }
   | { kind: "package"; minimumPackages: number };
 
@@ -243,7 +272,7 @@ export interface RoleConfig {
 
 export interface ForgecordConfig {
   project: { name: string; url?: string };
-  github: { organization: string; repositories: string[] };
+  github: { organization: string; repositories: string[]; externalRepositories: string[] };
   openCollective?: { slug: string };
   discord: {
     guildId: string;
@@ -314,7 +343,11 @@ function resolveCriterion(key: string, role: z.infer<typeof roleDefinition>): Ro
   }
 
   if (wantsContribution) {
-    return { kind: "contribution", minimumMergedPrs: role.github?.minimum_merged_prs ?? 1 };
+    return {
+      kind: "contribution",
+      minimumMergedPrs: role.github?.minimum_merged_prs ?? 1,
+      repositories: role.github?.repositories ?? null,
+    };
   }
 
   throw new ConfigError(
@@ -346,6 +379,26 @@ export function normalize(raw: RawConfig): ForgecordConfig {
     );
   }
 
+  const known = new Set([...raw.github.repositories, ...raw.github.external_repositories]);
+  for (const role of roles) {
+    if (role.criterion.kind !== "contribution" || !role.criterion.repositories) continue;
+
+    for (const repository of role.criterion.repositories) {
+      if (!known.has(repository)) {
+        throw new ConfigError(
+          `Role ${JSON.stringify(role.key)} is scoped to ${JSON.stringify(repository)}, which is not ` +
+            "listed in github.repositories or github.external_repositories",
+        );
+      }
+    }
+
+    if (role.criterion.repositories.length === 0) {
+      throw new ConfigError(
+        `Role ${JSON.stringify(role.key)} lists no repositories; omit the key to count them all`,
+      );
+    }
+  }
+
   const defaultRepo = raw.escalation.default_repository;
   if (defaultRepo && !raw.github.repositories.includes(defaultRepo)) {
     throw new ConfigError(
@@ -372,7 +425,11 @@ export function normalize(raw: RawConfig): ForgecordConfig {
 
   const config: ForgecordConfig = {
     project: raw.project.url ? { name: raw.project.name, url: raw.project.url } : { name: raw.project.name },
-    github: raw.github,
+    github: {
+      organization: raw.github.organization,
+      repositories: raw.github.repositories,
+      externalRepositories: raw.github.external_repositories,
+    },
     discord: {
       guildId: raw.discord.guild_id,
       channels: {

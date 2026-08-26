@@ -16,8 +16,17 @@ import { logger } from "../util/logger.js";
 
 export interface RoleDecisionInput {
   roles: RoleConfig[];
-  /** Merged pull requests across every configured repository. */
-  contributionTotal: number;
+  /**
+   * Merged pull requests per repository. Project repositories are bare names;
+   * third-party ones are `owner/name`.
+   */
+  contributions: ReadonlyMap<string, number>;
+  /**
+   * Which repositories make up the project itself. An unscoped contribution
+   * role counts only these, so work on a third-party integration is knowledge
+   * without being mistaken for contributing to the project.
+   */
+  projectRepositories: readonly string[];
   /** Packages published to the project's registry under this person's account. */
   packageCount: number;
   supporter: SupporterStatus | undefined;
@@ -71,8 +80,15 @@ export function decideRoles(input: RoleDecisionInput): RoleDecision {
 
 function satisfiesCriterion(role: RoleConfig, input: RoleDecisionInput): boolean {
   switch (role.criterion.kind) {
-    case "contribution":
-      return qualifiesForContributionRole(input.contributionTotal, role.criterion.minimumMergedPrs);
+    case "contribution": {
+      // An unscoped role counts the project; a scoped one counts exactly the
+      // repositories it names, which is what makes it a knowledge marker.
+      const scope = role.criterion.repositories ?? input.projectRepositories;
+      return qualifiesForContributionRole(
+        countIn(input.contributions, scope),
+        role.criterion.minimumMergedPrs,
+      );
+    }
     case "sponsor":
       return qualifiesForSponsorRole(input.supporter, role.criterion);
     case "package":
@@ -80,6 +96,16 @@ function satisfiesCriterion(role: RoleConfig, input: RoleDecisionInput): boolean
     case "manual":
       return false;
   }
+}
+
+/** Merged pull requests across a set of repositories. */
+export function countIn(
+  contributions: ReadonlyMap<string, number>,
+  repositories: readonly string[],
+): number {
+  let total = 0;
+  for (const repository of repositories) total += contributions.get(repository) ?? 0;
+  return total;
 }
 
 /* -------------------------------------------------------------------------- */

@@ -187,6 +187,18 @@ export function contributorEmbed(config: ForgecordConfig, options: ContributorVi
     });
   }
 
+  // Third-party work is shown as where somebody has worked, kept visibly
+  // apart from what they have contributed to this project.
+  if (options.profile && options.profile.externalRepositories.length > 0) {
+    const lines = options.profile.externalRepositories.map(
+      (repo) => `[\`${repo.repository}\`](https://github.com/${repo.repository}) — ${repo.mergedPrCount}`,
+    );
+    fields.push({
+      name: "Also works on",
+      value: truncate(lines.join("\n"), FIELD_VALUE_LIMIT),
+    });
+  }
+
   if (options.roleNames.length > 0) {
     fields.push({ name: "Roles", value: truncate(options.roleNames.join("\n"), FIELD_VALUE_LIMIT) });
   }

@@ -53,6 +53,48 @@ describe("buildProfile", () => {
   });
 });
 
+describe("buildProfile: third-party repositories", () => {
+  it("keeps third-party work out of the contribution total", () => {
+    // Maintaining an ecosystem project is knowledge, not a contribution to
+    // this project.
+    const profile = buildProfile([
+      record({ repository: "vale", mergedPrCount: 3 }),
+      record({ repository: "redhat-documentation/vale-at-red-hat", mergedPrCount: 9 }),
+    ]);
+
+    assert.equal(profile?.totalContributions, 3);
+    assert.deepEqual(
+      profile?.repositories.map((r) => r.repository),
+      ["vale"],
+    );
+    assert.deepEqual(
+      profile?.externalRepositories.map((r) => r.repository),
+      ["redhat-documentation/vale-at-red-hat"],
+    );
+  });
+
+  it("does not let third-party work backdate contributor-since", () => {
+    const profile = buildProfile([
+      record({
+        repository: "redhat-documentation/vale-at-red-hat",
+        firstContributionAt: new Date("2024-01-01T00:00:00Z"),
+      }),
+      record({ repository: "vale", firstContributionAt: new Date("2025-05-01T00:00:00Z") }),
+    ]);
+
+    assert.equal(profile?.contributorSince?.toISOString(), "2025-05-01T00:00:00.000Z");
+  });
+
+  it("reports a zero total for somebody with only third-party work", () => {
+    const profile = buildProfile([
+      record({ repository: "redhat-documentation/vale-at-red-hat", mergedPrCount: 4 }),
+    ]);
+
+    assert.equal(profile?.totalContributions, 0);
+    assert.equal(profile?.externalRepositories.length, 1);
+  });
+});
+
 describe("milestoneReached", () => {
   it("reports the highest milestone reached", () => {
     assert.equal(milestoneReached(0), null);

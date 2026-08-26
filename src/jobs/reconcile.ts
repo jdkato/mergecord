@@ -41,9 +41,19 @@ export async function reconcileMember(
   const supporter = link ? supporters.get(link.githubLogin.toLowerCase()) : undefined;
   const packageCount = link ? await packageCountFor(ctx, link.githubLogin) : 0;
 
+  // Both project and third-party repositories, since a scoped role may name
+  // either; the project/external split is applied per role, not here.
+  const contributions = new Map<string, number>(
+    [...(profile?.repositories ?? []), ...(profile?.externalRepositories ?? [])].map((entry) => [
+      entry.repository,
+      entry.mergedPrCount,
+    ]),
+  );
+
   const decision = decideRoles({
     roles: ctx.config.roles,
-    contributionTotal: profile?.totalContributions ?? 0,
+    contributions,
+    projectRepositories: ctx.config.github.repositories,
     packageCount,
     supporter,
     manualRoleKeys: new Set(manualGrants.map((grant) => grant.roleKey)),

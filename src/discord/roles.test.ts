@@ -9,7 +9,25 @@ const CONTRIBUTOR: RoleConfig = {
   key: "contributor",
   name: "Contributor",
   permanent: true,
-  criterion: { kind: "contribution", minimumMergedPrs: 1 },
+  criterion: { kind: "contribution", minimumMergedPrs: 1, repositories: null },
+};
+
+const LSP_KNOWLEDGE: RoleConfig = {
+  key: "lsp",
+  name: "Language Server",
+  permanent: true,
+  criterion: { kind: "contribution", minimumMergedPrs: 1, repositories: ["vale-ls"] },
+};
+
+const ECOSYSTEM: RoleConfig = {
+  key: "ecosystem",
+  name: "Ecosystem",
+  permanent: true,
+  criterion: {
+    kind: "contribution",
+    minimumMergedPrs: 1,
+    repositories: ["redhat-documentation/vale-at-red-hat"],
+  },
 };
 
 const SPONSOR: RoleConfig = {
@@ -48,7 +66,8 @@ const supporter = (cents: number): SupporterStatus => ({
 
 const input = (over: Partial<RoleDecisionInput> = {}): RoleDecisionInput => ({
   roles: [CONTRIBUTOR, SPONSOR, GOLD, MAINTAINER],
-  contributionTotal: 0,
+  contributions: new Map(),
+  projectRepositories: ["vale", "vale-ls", "vale-action"],
   packageCount: 0,
   supporter: undefined,
   manualRoleKeys: new Set(),
@@ -66,12 +85,12 @@ describe("decideRoles", () => {
   });
 
   it("grants Contributor on a first merged pull request", () => {
-    const decision = decideRoles(input({ contributionTotal: 1 }));
+    const decision = decideRoles(input({ contributions: new Map([["vale", 1]]) }));
     assert.deepEqual(names(decision.add), ["Contributor"]);
   });
 
   it("lets someone hold Contributor and Sponsor at once", () => {
-    const decision = decideRoles(input({ contributionTotal: 5, supporter: supporter(500) }));
+    const decision = decideRoles(input({ contributions: new Map([["vale", 5]]), supporter: supporter(500) }));
     assert.deepEqual(names(decision.add), ["Contributor", "Sponsor"]);
   });
 
@@ -82,7 +101,7 @@ describe("decideRoles", () => {
 
   it("never removes a permanent role once held", () => {
     const decision = decideRoles(
-      input({ contributionTotal: 0, currentRoleKeys: new Set(["contributor"]) }),
+      input({ contributions: new Map(), currentRoleKeys: new Set(["contributor"]) }),
     );
     assert.deepEqual(decision.remove, []);
   });
@@ -117,7 +136,7 @@ describe("decideRoles", () => {
     // Recognition for documentation, triage, or design, which merged pull
     // request counts cannot see.
     const decision = decideRoles(
-      input({ contributionTotal: 0, manualRoleKeys: new Set(["contributor"]) }),
+      input({ contributions: new Map(), manualRoleKeys: new Set(["contributor"]) }),
     );
     assert.deepEqual(names(decision.add), ["Contributor"]);
   });
@@ -132,7 +151,7 @@ describe("decideRoles", () => {
   it("makes no changes when the current state already matches", () => {
     const decision = decideRoles(
       input({
-        contributionTotal: 5,
+        contributions: new Map([["vale", 5]]),
         supporter: supporter(500),
         currentRoleKeys: new Set(["contributor", "sponsor"]),
       }),
@@ -178,7 +197,7 @@ describe("decideRoles", () => {
     const decision = decideRoles(
       input({
         roles: [CONTRIBUTOR, SPONSOR, PACKAGE_AUTHOR],
-        contributionTotal: 3,
+        contributions: new Map([["vale", 3]]),
         packageCount: 1,
         supporter: supporter(500),
       }),
@@ -186,14 +205,63 @@ describe("decideRoles", () => {
     assert.deepEqual(names(decision.add), ["Contributor", "Package Author", "Sponsor"]);
   });
 
+  it("grants a scoped role only for work in the named repository", () => {
+    // Knowledge of an area, not recognition for contributing generally.
+    assert.deepEqual(
+      names(decideRoles(input({ roles: [LSP_KNOWLEDGE], contributions: new Map([["vale-ls", 1]]) })).add),
+      ["Language Server"],
+    );
+    assert.deepEqual(
+      decideRoles(input({ roles: [LSP_KNOWLEDGE], contributions: new Map([["vale", 20]]) })).add,
+      [],
+    );
+  });
+
+  it("sums only the repositories a scoped role names", () => {
+    const strict: RoleConfig = {
+      ...LSP_KNOWLEDGE,
+      criterion: { kind: "contribution", minimumMergedPrs: 3, repositories: ["vale-ls"] },
+    };
+    const contributions = new Map([
+      ["vale", 50],
+      ["vale-ls", 2],
+    ]);
+
+    assert.deepEqual(decideRoles(input({ roles: [strict], contributions })).add, []);
+  });
+
+  it("counts third-party repositories for a scoped role", () => {
+    const contributions = new Map([["redhat-documentation/vale-at-red-hat", 4]]);
+    assert.deepEqual(names(decideRoles(input({ roles: [ECOSYSTEM], contributions })).add), ["Ecosystem"]);
+  });
+
+  it("keeps third-party work out of the unscoped Contributor role", () => {
+    // Maintaining a third-party style is knowledge, not a contribution to the
+    // project itself.
+    const contributions = new Map([["redhat-documentation/vale-at-red-hat", 9]]);
+    assert.deepEqual(decideRoles(input({ roles: [CONTRIBUTOR], contributions })).add, []);
+  });
+
+  it("lets someone hold Contributor and an area role at once", () => {
+    const contributions = new Map([
+      ["vale", 3],
+      ["vale-ls", 2],
+    ]);
+
+    assert.deepEqual(names(decideRoles(input({ roles: [CONTRIBUTOR, LSP_KNOWLEDGE], contributions })).add), [
+      "Contributor",
+      "Language Server",
+    ]);
+  });
+
   it("respects a raised contribution threshold", () => {
     const strict: RoleConfig = {
       ...CONTRIBUTOR,
-      criterion: { kind: "contribution", minimumMergedPrs: 5 },
+      criterion: { kind: "contribution", minimumMergedPrs: 5, repositories: null },
     };
 
-    assert.deepEqual(decideRoles(input({ roles: [strict], contributionTotal: 4 })).add, []);
-    assert.deepEqual(names(decideRoles(input({ roles: [strict], contributionTotal: 5 })).add), [
+    assert.deepEqual(decideRoles(input({ roles: [strict], contributions: new Map([["vale", 4]]) })).add, []);
+    assert.deepEqual(names(decideRoles(input({ roles: [strict], contributions: new Map([["vale", 5]]) })).add), [
       "Contributor",
     ]);
   });
@@ -201,7 +269,7 @@ describe("decideRoles", () => {
   it("removes a revocable contribution role when configured that way", () => {
     const revocable: RoleConfig = { ...CONTRIBUTOR, permanent: false };
     const decision = decideRoles(
-      input({ roles: [revocable], contributionTotal: 0, currentRoleKeys: new Set(["contributor"]) }),
+      input({ roles: [revocable], contributions: new Map(), currentRoleKeys: new Set(["contributor"]) }),
     );
     assert.deepEqual(names(decision.remove), ["Contributor"]);
   });
