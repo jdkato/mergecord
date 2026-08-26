@@ -127,28 +127,38 @@ export function significantPullRequestEmbed(
   return embed;
 }
 
-export function contributorEmbed(
-  config: ForgecordConfig,
-  options: {
-    displayName: string;
-    githubLogin: string;
-    avatarUrl?: string | null;
-    profile: ContributorProfile | null;
-    roleNames: string[];
-    isSupporter: boolean;
-  },
-): EmbedBuilder {
+export interface ContributorView {
+  displayName: string;
+  /** Null when the person has been recognized without linking GitHub. */
+  githubLogin: string | null;
+  avatarUrl?: string | null;
+  profile: ContributorProfile | null;
+  roleNames: string[];
+  isSupporter: boolean;
+  /** Next contribution milestone, shown as encouragement rather than ranking. */
+  nextMilestone?: number | null;
+  /** Why a maintainer recognized this person, for work GitHub cannot count. */
+  recognitions?: string[];
+}
+
+export function contributorEmbed(config: ForgecordConfig, options: ContributorView): EmbedBuilder {
   const embed = new EmbedBuilder()
     .setColor(COLORS.contributor)
     .setTitle(options.displayName)
-    .setURL(`https://github.com/${options.githubLogin}`)
     .setFooter({ text: config.project.name });
 
+  if (options.githubLogin) embed.setURL(`https://github.com/${options.githubLogin}`);
   if (options.avatarUrl) embed.setThumbnail(options.avatarUrl);
 
-  const fields: APIEmbedField[] = [
-    { name: "GitHub", value: `[@${options.githubLogin}](https://github.com/${options.githubLogin})`, inline: true },
-  ];
+  const fields: APIEmbedField[] = [];
+
+  if (options.githubLogin) {
+    fields.push({
+      name: "GitHub",
+      value: `[@${options.githubLogin}](https://github.com/${options.githubLogin})`,
+      inline: true,
+    });
+  }
 
   if (options.profile?.contributorSince) {
     fields.push({
@@ -168,8 +178,26 @@ export function contributorEmbed(
     });
   }
 
+  if (options.profile && options.nextMilestone) {
+    const remaining = options.nextMilestone - options.profile.totalContributions;
+    fields.push({
+      name: "Next milestone",
+      value: `${remaining} more to reach ${options.nextMilestone}`,
+      inline: true,
+    });
+  }
+
   if (options.roleNames.length > 0) {
     fields.push({ name: "Roles", value: truncate(options.roleNames.join("\n"), FIELD_VALUE_LIMIT) });
+  }
+
+  // Work a maintainer recognized by hand: documentation, triage, design,
+  // testing, community support. None of it shows up in a pull request count.
+  if (options.recognitions && options.recognitions.length > 0) {
+    fields.push({
+      name: "Recognized for",
+      value: truncate(options.recognitions.map((reason) => `• ${reason}`).join("\n"), FIELD_VALUE_LIMIT),
+    });
   }
 
   // Sponsorship is acknowledged, never quantified. Amounts drive role
@@ -178,7 +206,7 @@ export function contributorEmbed(
     fields.push({ name: "Support", value: `Supports ${config.project.name} 💜` });
   }
 
-  if (!options.profile && !options.isSupporter) {
+  if (!options.profile && !options.isSupporter && fields.length === 0) {
     embed.setDescription("No merged contributions recorded yet — that just means there is room to start.");
   }
 

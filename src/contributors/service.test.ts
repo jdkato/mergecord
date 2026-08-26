@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 
 import { SqliteStore } from "../store/sqlite.js";
 import type { ContributionRecord } from "../store/types.js";
-import { buildProfile, milestoneReached, recordMergedPullRequest } from "./service.js";
+import { buildProfile, milestoneReached, nextMilestone, recordMergedPullRequest } from "./service.js";
 
 const record = (over: Partial<ContributionRecord>): ContributionRecord => ({
   githubUserId: 7,
@@ -62,6 +62,30 @@ describe("milestoneReached", () => {
     assert.equal(milestoneReached(24), 10);
     assert.equal(milestoneReached(100), 100);
     assert.equal(milestoneReached(500), 100);
+  });
+});
+
+describe("nextMilestone", () => {
+  it("points at the next milestone above the current total", () => {
+    assert.equal(nextMilestone(0), 1);
+    assert.equal(nextMilestone(1), 10);
+    assert.equal(nextMilestone(9), 10);
+    assert.equal(nextMilestone(10), 25);
+    assert.equal(nextMilestone(24), 25);
+    assert.equal(nextMilestone(50), 100);
+  });
+
+  it("returns null once the last milestone is passed", () => {
+    // There is nothing above 100; the profile simply stops nudging.
+    assert.equal(nextMilestone(100), null);
+    assert.equal(nextMilestone(500), null);
+  });
+
+  it("never points at a milestone already reached", () => {
+    for (const total of [0, 1, 5, 10, 25, 40, 99]) {
+      const next = nextMilestone(total);
+      if (next !== null) assert.ok(next > total, `${next} should be above ${total}`);
+    }
   });
 });
 
