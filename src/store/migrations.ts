@@ -114,6 +114,18 @@ export const MIGRATIONS: string[] = [
     escalated_at       INTEGER NOT NULL
   );
   `,
+
+  // 5 — packages seen in the project's registry, so newly listed ones can be
+  // announced exactly once and owners can be recognized.
+  `
+  CREATE TABLE known_packages (
+    name          TEXT PRIMARY KEY,
+    owner         TEXT,
+    repository    TEXT,
+    first_seen_at INTEGER NOT NULL
+  );
+  CREATE INDEX idx_known_packages_owner ON known_packages (owner COLLATE NOCASE);
+  `,
 ];
 
 export function migrate(db: Database): number {

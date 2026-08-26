@@ -74,13 +74,33 @@ roles:
     name: Maintainer
     manual: true
 
+  # Awarded automatically to anyone publishing a package listed in the
+  # registry above. Permanent by default, like contribution roles.
   package_author:
     name: Package Author
-    manual: true
+    packages: true
+    minimum_packages: 1
 
   community_helper:
     name: Community Helper
     manual: true
+
+# Optional. Enables /packages, awards the Package Author role automatically,
+# and announces newly listed packages in the feed.
+packages:
+  # Repository holding the registry, within github.organization.
+  repository: packages
+
+  # A JSON array of entries, each with at least a name and a url pointing at a
+  # GitHub release. The owner of that release is who gets recognized.
+  path: library.json
+
+  # Owners whose packages do not count towards Package Author. Defaults to
+  # github.organization, since recognizing maintainers for publishing the
+  # project's own packages is not the point.
+  exclude_owners:
+    - vale-cli
+    - errata-ai
 
 # Optional. Enables /docs, which searches the project documentation from
 # Discord. Requires GITBOOK_TOKEN. Remove this block to drop the command.

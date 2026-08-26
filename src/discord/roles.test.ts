@@ -26,6 +26,13 @@ const GOLD: RoleConfig = {
   criterion: { kind: "sponsor", providers: ["github_sponsors"], minimumMonthlyCents: 10_000 },
 };
 
+const PACKAGE_AUTHOR: RoleConfig = {
+  key: "package_author",
+  name: "Package Author",
+  permanent: true,
+  criterion: { kind: "package", minimumPackages: 1 },
+};
+
 const MAINTAINER: RoleConfig = {
   key: "maintainer",
   name: "Maintainer",
@@ -42,6 +49,7 @@ const supporter = (cents: number): SupporterStatus => ({
 const input = (over: Partial<RoleDecisionInput> = {}): RoleDecisionInput => ({
   roles: [CONTRIBUTOR, SPONSOR, GOLD, MAINTAINER],
   contributionTotal: 0,
+  packageCount: 0,
   supporter: undefined,
   manualRoleKeys: new Set(),
   currentRoleKeys: new Set(),
@@ -131,6 +139,51 @@ describe("decideRoles", () => {
     );
     assert.deepEqual(decision.add, []);
     assert.deepEqual(decision.remove, []);
+  });
+
+  it("grants Package Author to someone publishing a registry package", () => {
+    const decision = decideRoles(input({ roles: [PACKAGE_AUTHOR], packageCount: 1 }));
+    assert.deepEqual(names(decision.add), ["Package Author"]);
+  });
+
+  it("does not grant Package Author to someone publishing none", () => {
+    assert.deepEqual(decideRoles(input({ roles: [PACKAGE_AUTHOR], packageCount: 0 })).add, []);
+  });
+
+  it("respects a raised package threshold", () => {
+    const strict: RoleConfig = {
+      ...PACKAGE_AUTHOR,
+      criterion: { kind: "package", minimumPackages: 3 },
+    };
+
+    assert.deepEqual(decideRoles(input({ roles: [strict], packageCount: 2 })).add, []);
+    assert.deepEqual(names(decideRoles(input({ roles: [strict], packageCount: 3 })).add), [
+      "Package Author",
+    ]);
+  });
+
+  it("keeps Package Author after a package is delisted", () => {
+    // Permanent by default: having published one does not stop being true.
+    const decision = decideRoles(
+      input({
+        roles: [PACKAGE_AUTHOR],
+        packageCount: 0,
+        currentRoleKeys: new Set(["package_author"]),
+      }),
+    );
+    assert.deepEqual(decision.remove, []);
+  });
+
+  it("lets someone hold Package Author alongside Contributor and Sponsor", () => {
+    const decision = decideRoles(
+      input({
+        roles: [CONTRIBUTOR, SPONSOR, PACKAGE_AUTHOR],
+        contributionTotal: 3,
+        packageCount: 1,
+        supporter: supporter(500),
+      }),
+    );
+    assert.deepEqual(names(decision.add), ["Contributor", "Package Author", "Sponsor"]);
   });
 
   it("respects a raised contribution threshold", () => {

@@ -41,6 +41,9 @@ const roleDefinition = z.object({
     .optional(),
   github_sponsors: z.boolean().default(false),
   open_collective: z.boolean().default(false),
+  /** Earned by publishing a package listed in the project's registry. */
+  packages: z.boolean().default(false),
+  minimum_packages: z.number().int().positive().default(1),
   /**
    * Minimum recurring monthly support, in whole currency units, for a sponsor
    * tier. Compared against a person's combined recurring monthly support
@@ -78,6 +81,21 @@ export const configSchema = z.object({
   }),
 
   roles: z.record(z.string().min(1), roleDefinition).default({}),
+
+  packages: z
+    .object({
+      /** Repository holding the registry file, within `github.organization`. */
+      repository: repoName,
+      /** Path to the registry file, a JSON array of package entries. */
+      path: z.string().min(1).default("library.json"),
+      /**
+       * Owners whose packages do not count towards Package Author. Defaults to
+       * the project's own organization, since recognizing maintainers for
+       * publishing the project's own packages is not the point.
+       */
+      exclude_owners: z.array(z.string().min(1)).optional(),
+    })
+    .optional(),
 
   gitbook: z
     .object({
@@ -169,7 +187,8 @@ export type SponsorProvider = "github_sponsors" | "open_collective";
 export type RoleCriterion =
   | { kind: "manual" }
   | { kind: "contribution"; minimumMergedPrs: number }
-  | { kind: "sponsor"; providers: SponsorProvider[]; minimumMonthlyCents: number };
+  | { kind: "sponsor"; providers: SponsorProvider[]; minimumMonthlyCents: number }
+  | { kind: "package"; minimumPackages: number };
 
 export interface RoleConfig {
   /** The key used in the YAML map, e.g. `gold_sponsor`. */
@@ -190,6 +209,7 @@ export interface ForgecordConfig {
     channels: { releases?: string; projectFeed?: string; status?: string };
   };
   roles: RoleConfig[];
+  packages?: { repository: string; path: string; excludeOwners: string[] };
   gitbook?: { spaceId: string; siteUrl: string | null };
   escalation: {
     /** Null when no default is configured and the project has several repos. */
@@ -214,12 +234,20 @@ function resolveCriterion(key: string, role: z.infer<typeof roleDefinition>): Ro
   if (role.open_collective) providers.push("open_collective");
 
   const wantsContribution = role.github?.merged_pr ?? false;
+  const wantsPackages = role.packages;
 
-  if (providers.length > 0 && wantsContribution) {
+  // Each role answers one question. Combining them would make a person's
+  // standing depend on an intersection nobody asked for.
+  const declared = [providers.length > 0, wantsContribution, wantsPackages].filter(Boolean).length;
+  if (declared > 1) {
     throw new ConfigError(
-      `Role ${JSON.stringify(key)} mixes sponsorship and contribution criteria; ` +
-        "split it into two roles so that a person can hold both independently",
+      `Role ${JSON.stringify(key)} combines more than one kind of criterion; ` +
+        "split it into separate roles so that a person can hold each independently",
     );
+  }
+
+  if (wantsPackages) {
+    return { kind: "package", minimumPackages: role.minimum_packages };
   }
 
   if (providers.length > 0) {
@@ -248,9 +276,11 @@ export function normalize(raw: RawConfig): ForgecordConfig {
     return {
       key,
       name: role.name,
-      // Contribution roles default to permanent, matching "contributor status
-      // should generally be permanent". Sponsor roles default to revocable.
-      permanent: role.permanent ?? criterion.kind === "contribution",
+      // Contribution and package roles default to permanent: both describe
+      // something a person did. Sponsor roles describe a present state and
+      // default to revocable.
+      permanent:
+        role.permanent ?? (criterion.kind === "contribution" || criterion.kind === "package"),
       criterion,
     };
   });
@@ -267,6 +297,13 @@ export function normalize(raw: RawConfig): ForgecordConfig {
     throw new ConfigError(
       `escalation.default_repository is ${JSON.stringify(defaultRepo)}, which is not listed in ` +
         "github.repositories",
+    );
+  }
+
+  const needsRegistry = roles.some((role) => role.criterion.kind === "package");
+  if (needsRegistry && !raw.packages) {
+    throw new ConfigError(
+      'A role is earned by publishing packages but no "packages.repository" is configured',
     );
   }
 
@@ -316,6 +353,14 @@ export function normalize(raw: RawConfig): ForgecordConfig {
   };
 
   if (raw.opencollective) config.openCollective = raw.opencollective;
+
+  if (raw.packages) {
+    config.packages = {
+      repository: raw.packages.repository,
+      path: raw.packages.path,
+      excludeOwners: raw.packages.exclude_owners ?? [raw.github.organization],
+    };
+  }
 
   if (raw.gitbook) {
     config.gitbook = { spaceId: raw.gitbook.space_id, siteUrl: raw.gitbook.site_url ?? null };

@@ -1,4 +1,5 @@
 import { getProfile, syncContributions } from "../contributors/service.js";
+import { packageCountFor, syncPackages } from "../packages/service.js";
 import { loadSupporters, syncSponsors, type SupporterStatus } from "../sponsors/service.js";
 import { applyRoles, decideRoles, RoleResolver, type AppliedRoles } from "../discord/roles.js";
 import { fetchMember, getRoleResolver, type BotContext } from "../discord/context.js";
@@ -38,10 +39,12 @@ export async function reconcileMember(
   // grants apply. Automatic roles already held are left alone if permanent.
   const profile = link ? await getProfile(ctx.store, link.githubUserId) : null;
   const supporter = link ? supporters.get(link.githubLogin.toLowerCase()) : undefined;
+  const packageCount = link ? await packageCountFor(ctx, link.githubLogin) : 0;
 
   const decision = decideRoles({
     roles: ctx.config.roles,
     contributionTotal: profile?.totalContributions ?? 0,
+    packageCount,
     supporter,
     manualRoleKeys: new Set(manualGrants.map((grant) => grant.roleKey)),
     currentRoleKeys: resolver.currentRoleKeys(member),
@@ -71,6 +74,17 @@ export async function reconcileAll(ctx: BotContext): Promise<ReconcileSummary> {
 
   const sponsors = await syncSponsors(ctx.store, ctx.github, ctx.openCollective);
   const { contributors } = await syncContributions(ctx.store, ctx.github);
+
+  if (ctx.config.packages) {
+    try {
+      await syncPackages(ctx);
+    } catch (error) {
+      // A registry that cannot be read must not stall role reconciliation.
+      log.error("Could not sync the package registry", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
 
   const resolver = await getRoleResolver(ctx);
   const problems = resolver.problems();

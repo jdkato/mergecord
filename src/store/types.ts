@@ -119,6 +119,15 @@ export interface Store {
    */
   hasAnnouncedReleases(): Promise<boolean>;
 
+  /* Packages ------------------------------------------------------------- */
+  /**
+   * Records a package and reports whether this call first saw it, so a newly
+   * listed package is announced exactly once.
+   */
+  markPackageSeen(pkg: { name: string; owner: string | null; repository: string | null }): Promise<boolean>;
+  /** Packages published under a GitHub owner, matched case-insensitively. */
+  countPackagesByOwner(owner: string): Promise<number>;
+
   /* Escalation ----------------------------------------------------------- */
   recordEscalation(record: Omit<EscalationRecord, "escalatedAt">): Promise<void>;
   getEscalation(discordMessageId: string): Promise<EscalationRecord | null>;

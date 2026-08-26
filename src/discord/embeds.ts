@@ -213,6 +213,58 @@ export function contributorEmbed(config: ForgecordConfig, options: ContributorVi
   return embed.addFields(fields);
 }
 
+export function newPackageEmbed(
+  config: ForgecordConfig,
+  entry: { name: string; description: string | null; homepage: string | null; repository: string | null; tags: string[] },
+): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.contributor)
+    .setTitle(`📦 New package: ${truncate(entry.name, 200)}`)
+    .setFooter({ text: config.project.name })
+    .setTimestamp(new Date());
+
+  if (entry.homepage) embed.setURL(entry.homepage);
+  if (entry.description) embed.setDescription(truncate(entry.description, 1000));
+
+  if (entry.repository) {
+    embed.addFields({
+      name: "Maintained by",
+      value: `[${entry.repository}](https://github.com/${entry.repository})`,
+      inline: true,
+    });
+  }
+
+  if (entry.tags.length > 0) {
+    embed.addFields({ name: "Tags", value: entry.tags.join(", "), inline: true });
+  }
+
+  return embed;
+}
+
+export function packagesEmbed(
+  config: ForgecordConfig,
+  entries: { name: string; description: string | null; homepage: string | null; tags: string[] }[],
+  filterTag: string | null,
+): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.info)
+    .setTitle(filterTag ? `Packages — ${filterTag}` : "Packages")
+    .setFooter({ text: config.project.name });
+
+  if (entries.length === 0) {
+    return embed.setDescription(
+      filterTag ? "No packages carry that tag." : "The package registry is empty.",
+    );
+  }
+
+  const lines = entries.map((entry) => {
+    const name = entry.homepage ? `[**${entry.name}**](${entry.homepage})` : `**${entry.name}**`;
+    return entry.description ? `${name} — ${truncate(entry.description, 120)}` : name;
+  });
+
+  return embed.setDescription(truncate(lines.join("\n"), DESCRIPTION_LIMIT));
+}
+
 export function docsEmbed(
   config: ForgecordConfig,
   query: string,

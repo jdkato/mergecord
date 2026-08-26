@@ -31,6 +31,8 @@ Discord a useful interface to the project itself.
   chat does not scroll away.
 - **Searches the project documentation** from Discord, so questions the docs
   already answer get a link instead of a retype.
+- **Recognizes package authors** from the project's own registry, and announces
+  newly listed packages.
 - **Reconciles everything periodically**, so a missed webhook repairs itself.
 
 Multi-repository projects are the default assumption. A contributor who opens
@@ -49,6 +51,7 @@ has one unified profile.
 | `/issues [label]` | anyone | Open issues, filterable by label |
 | `/sponsors` | anyone | Who is supporting the project |
 | `/docs [query]` | anyone | Search the documentation (needs GitBook configured) |
+| `/packages [tag]` | anyone | Browse the package registry (needs a registry configured) |
 | `/help` | anyone | Command overview |
 | `/recognize` | Manage Roles | Grant a role for work GitHub cannot measure |
 | `/unrecognize` | Manage Roles | Withdraw a manual grant |
@@ -212,6 +215,43 @@ other direction would expose someone who asked not to be named.
 independently. If you want highest-tier-only, that is a change to
 `decideRoles`, not a config option.
 
+## Package registry
+
+Many projects keep a machine-readable list of community packages, plugins, or
+styles. Point Forgecord at it and three things follow: `/packages`, automatic
+`Package Author` roles, and a feed post when something new is listed.
+
+```yaml
+packages:
+  repository: packages
+  path: library.json
+  exclude_owners:
+    - vale-cli
+
+roles:
+  package_author:
+    name: Package Author
+    packages: true
+```
+
+The registry is a JSON array of entries, each with at least a `name` and a
+`url` pointing at a GitHub release. **The owner of that release is who gets
+recognized** — the release URL is used in preference to the homepage, since a
+homepage can be a documentation site belonging to someone else entirely.
+
+`exclude_owners` defaults to the project's own organization. Recognizing
+maintainers for publishing the project's own packages is not the point, and
+without this most of a typical registry would be first-party.
+
+Two honest limitations. Registries often list packages owned by organizations
+rather than people, and an organization matches no individual, so coverage is
+partial — but it fails safe: nobody gets a role they did not earn. And one
+repository can publish several packages, so an owner's count is packages, not
+repositories.
+
+Like releases, the first sync on a fresh database seeds silently rather than
+announcing a project's entire existing registry.
+
 ## Documentation search
 
 Point Forgecord at a GitBook space and `/docs` searches it from Discord,
@@ -330,6 +370,7 @@ src/
 ├── identity/        GitHub OAuth account linking
 ├── jobs/            Reconciliation and scheduling
 ├── opencollective/  Open Collective member data
+├── packages/        Package registry and author recognition
 ├── releases/        Release announcements
 ├── sponsors/        Provider-neutral sponsorship
 ├── store/           Store interface and SQLite implementation
@@ -348,7 +389,7 @@ manual recognition for non-code contributions, the curated project feed, and
 richer contributor profiles.
 
 **Phase 3 (in progress)** — Discord-to-GitHub issue escalation, GitBook
-documentation search.
+documentation search, package registry and author recognition.
 
 **Not yet built** — showcase promotion, GitHub Discussions integration, office
 hours automation, contributor onboarding, and additional funding providers
