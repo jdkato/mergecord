@@ -26,11 +26,6 @@ const repoName = z
   .min(1)
   .regex(/^[A-Za-z0-9._-]+$/, "Expected a bare repository name, without the owner prefix");
 
-const sponsorProviderFlags = z.object({
-  github_sponsors: z.boolean().default(false),
-  open_collective: z.boolean().default(false),
-});
-
 const roleDefinition = z.object({
   /** The Discord role name. Matched case-insensitively against the guild's roles. */
   name: z.string().min(1),

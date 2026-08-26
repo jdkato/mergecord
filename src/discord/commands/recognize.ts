@@ -6,6 +6,7 @@ import {
 } from "discord.js";
 
 import { reconcileMember } from "../../jobs/reconcile.js";
+import { logger } from "../../util/logger.js";
 import type { BotContext } from "../context.js";
 import type { Command } from "./types.js";
 
@@ -21,9 +22,26 @@ import type { Command } from "./types.js";
  * `package_author` role gets it here without a code change.
  */
 
+/** Discord allows at most 25 choices per option. */
+const MAX_CHOICES = 25;
+
 function roleChoices(ctx: BotContext): { name: string; value: string }[] {
-  // Discord allows at most 25 choices per option.
-  return ctx.config.roles.slice(0, 25).map((role) => ({ name: role.name, value: role.key }));
+  if (ctx.config.roles.length > MAX_CHOICES) {
+    // Silently dropping roles would look like a bug from inside Discord.
+    logger.child({ component: "recognize" }).warn(
+      "More roles are configured than Discord allows as command choices; " +
+        "the excess will not be selectable in /recognize or /unrecognize",
+      {
+        configured: ctx.config.roles.length,
+        limit: MAX_CHOICES,
+        omitted: ctx.config.roles.slice(MAX_CHOICES).map((role) => role.name),
+      },
+    );
+  }
+
+  return ctx.config.roles
+    .slice(0, MAX_CHOICES)
+    .map((role) => ({ name: role.name, value: role.key }));
 }
 
 export function buildRecognizeCommand(ctx: BotContext): Command {
