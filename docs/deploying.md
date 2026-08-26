@@ -211,6 +211,28 @@ $ docker run -d --name forgecord \
 Building from source on the server still works and is fine on a machine with
 headroom. It is just not the thing to size the server around.
 
+### If the repository is private
+
+Both paths need credentials on the server, which is easy to forget until a
+deploy fails at 2am.
+
+An image published from a private repository is private too, so the host has to
+authenticate before it can pull. Use a classic personal access token with
+`read:packages` — nothing more; it does not need write access to anything:
+
+```console
+$ echo "$GHCR_TOKEN" | docker login ghcr.io -u YOUR_USERNAME --password-stdin
+```
+
+Cloning from source likewise needs either that token or a deploy key on the
+repository. A read-only deploy key is the better choice for a server: it is
+scoped to the one repository and cannot be used anywhere else.
+
+Actions minutes are also metered on private repositories. The CI workflow
+therefore builds the container image only on pushes to `main`, not on every
+pull request — a broken Dockerfile is still caught before any release, which is
+the part that matters.
+
 ## Before you start
 
 You need four things from Discord and GitHub.

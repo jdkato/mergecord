@@ -29,7 +29,13 @@ jobs:
         run: npm test
 
       # Catches a Dockerfile that no longer builds without waiting for a tag.
+      #
+      # Only on main: this repository is private, so Actions minutes are
+      # metered, and a container build is by far the most expensive step here.
+      # A Dockerfile broken in a pull request is still caught before any
+      # release, which is what matters.
       - name: Build the image
+        if: github.event_name == 'push'
         uses: docker/build-push-action@v6
         with:
           context: .
