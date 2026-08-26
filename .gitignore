@@ -142,10 +142,10 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
 
-# Forgecord runtime state
+# Mergecord runtime state
 *.db
 *.db-wal
 *.db-shm
 
-# config/forgecord.yml is deliberately NOT ignored. Configuration is meant to
+# config/mergecord.yml is deliberately NOT ignored. Configuration is meant to
 # be version-controlled; secrets live in .env, which is ignored above.

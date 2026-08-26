@@ -34,8 +34,8 @@ COPY package.json ./
 COPY config ./config
 
 # The database lives here so a volume can be mounted over it.
-ENV DATABASE_PATH=/data/forgecord.db
-ENV CONFIG_PATH=/app/config/forgecord.yml
+ENV DATABASE_PATH=/data/mergecord.db
+ENV CONFIG_PATH=/app/config/mergecord.yml
 RUN mkdir -p /data && chown node:node /data
 VOLUME ["/data"]
 
