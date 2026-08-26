@@ -15,7 +15,7 @@ import {
 import type { MergecordConfig } from "../config/schema.js";
 import type { ContributorProfile } from "../contributors/service.js";
 import type { IssueSummary, ReleaseSummary } from "../github/client.js";
-import type { SupporterStatus } from "../sponsors/service.js";
+import { sponsorLabel, type PublicSponsor, type SponsorSummary, type SpotlightEntry } from "../sponsors/service.js";
 
 /** Discord's hard limits; exceeding either is a 400 from the API. */
 const DESCRIPTION_LIMIT = 4096;
@@ -591,32 +591,144 @@ export function issuesEmbed(
   return embed.setDescription(truncate(lines.join("\n"), DESCRIPTION_LIMIT));
 }
 
+/**
+ * Who is supporting the project, across every platform they support it on.
+ *
+ * The listing used to be GitHub logins alone, which quietly dropped every
+ * Open Collective backer who had not published a GitHub profile — they were
+ * counted in the total but never named, so the embed showed a count that did
+ * not match the names beneath it. Everyone nameable is named here, and
+ * whoever cannot be named is accounted for as a number.
+ */
 export function sponsorsEmbed(
   config: MergecordConfig,
-  options: { total: number; supporters: SupporterStatus[] },
+  summary: SponsorSummary,
+  spotlight: SpotlightEntry[] = [],
 ): EmbedBuilder {
   const embed = new EmbedBuilder()
     .setColor(COLORS.sponsor)
     .setTitle(`Supporting ${config.project.name}`)
     .setFooter({ text: config.project.name });
 
-  if (options.total === 0) {
+  // The project's own sponsorship page is the fuller answer; the embed is a
+  // summary of it, so it links there rather than trying to replace it.
+  if (config.sponsors.pageUrl) embed.setURL(config.sponsors.pageUrl);
+
+  if (summary.total === 0) {
     return embed.setDescription(`${config.project.name} has no recurring sponsors yet.`);
   }
 
-  const description = [
-    `**${options.total}** ${options.total === 1 ? "person or organization is" : "people and organizations are"} ` +
+  embed.setDescription(sponsorsDescription(config, summary));
+
+  if (spotlight.length > 0) {
+    embed.addFields({
+      name: spotlight.length === 1 ? "Sponsor spotlight" : "Sponsor spotlights",
+      value: truncate(
+        spotlight.map((entry) => spotlightLine(config, entry)).join("\n"),
+        FIELD_VALUE_LIMIT,
+      ),
+    });
+  }
+
+  const spotlighted = new Set(spotlight.map((entry) => entry.sponsor));
+  const listed = summary.named.filter((sponsor) => !spotlighted.has(sponsor));
+
+  if (listed.length > 0) {
+    embed.addFields({
+      name: spotlight.length > 0 ? "Also supporting" : "Sponsors",
+      value: nameList(listed.map((sponsor) => sponsorLink(sponsor)), FIELD_VALUE_LIMIT),
+    });
+  }
+
+  return embed;
+}
+
+/**
+ * As many names as the field holds, then a count of the rest.
+ *
+ * Truncating the joined string instead would cut through a markdown link and
+ * render the tail of the list as raw brackets — and a list that simply ends
+ * reads as the whole list, so the remainder is stated rather than dropped.
+ */
+function nameList(names: string[], limit: number): string {
+  let text = "";
+
+  for (let index = 0; index < names.length; index += 1) {
+    const name = names[index]!;
+    const candidate = text === "" ? name : `${text}, ${name}`;
+    const beyond = names.length - index - 1;
+    const tail = beyond > 0 ? `, and ${beyond} more`.length : 0;
+
+    if (candidate.length + tail > limit) {
+      // Room was reserved for this sentence on the previous pass.
+      return text === "" ? truncate(name, limit) : `${text}, and ${names.length - index} more`;
+    }
+
+    text = candidate;
+  }
+
+  return text;
+}
+
+function sponsorsDescription(config: MergecordConfig, summary: SponsorSummary): string {
+  const lines = [
+    `**${summary.total}** ${summary.total === 1 ? "person or organization is" : "people and organizations are"} ` +
       `currently supporting ${config.project.name}.`,
   ];
 
-  if (options.supporters.length > 0) {
-    const names = options.supporters
-      .map((supporter) => `[@${supporter.githubLogin}](https://github.com/${supporter.githubLogin})`)
-      .join(", ");
-    description.push("", truncate(names, DESCRIPTION_LIMIT - description[0]!.length - 4));
+  // Naming both platforms is the point: a backer choosing Open Collective is
+  // supporting the project exactly as much as one choosing GitHub Sponsors,
+  // and a project that only ever shows one of them says otherwise.
+  const platforms = [
+    summary.byProvider.githubSponsors > 0
+      ? `${summary.byProvider.githubSponsors} through GitHub Sponsors`
+      : null,
+    summary.byProvider.openCollective > 0
+      ? `${summary.byProvider.openCollective} through Open Collective`
+      : null,
+  ].filter((part): part is string => part !== null);
+
+  if (platforms.length > 1) lines.push(platforms.join(" · "));
+
+  if (summary.unnamed > 0) {
+    lines.push(
+      summary.unnamed === 1
+        ? "One gives privately and is not named here."
+        : `${summary.unnamed} give privately and are not named here.`,
+    );
   }
 
-  return embed.setDescription(description.join("\n"));
+  return truncate(lines.join("\n"), DESCRIPTION_LIMIT);
+}
+
+function spotlightLine(config: MergecordConfig, entry: SpotlightEntry): string {
+  const amount = sponsorAmount(config, entry.sponsor);
+  const suffix = [entry.note, amount ? `${amount} a month` : null]
+    .filter((part): part is string => part !== null)
+    .join(" · ");
+
+  return suffix ? `${sponsorLink(entry.sponsor, true)} — ${suffix}` : sponsorLink(entry.sponsor, true);
+}
+
+function sponsorLink(sponsor: PublicSponsor, bold = false): string {
+  const label = sponsorLabel(sponsor);
+  const name = bold ? `**${label}**` : label;
+  return sponsor.url ? `[${name}](${sponsor.url})` : name;
+}
+
+/**
+ * Amounts are private unless a project says otherwise, so this is normally
+ * nothing at all. Rounded to whole units: nobody needs the cents.
+ *
+ * Rendered as dollars because GitHub Sponsors reports in USD and Open
+ * Collective's own currency is per-collective; a collective raising in another
+ * currency should leave `public_sponsor_amounts` off until the currency is
+ * carried through the sync.
+ */
+function sponsorAmount(config: MergecordConfig, sponsor: PublicSponsor): string | null {
+  if (!config.privacy.publicSponsorAmounts) return null;
+  if (sponsor.monthlyAmountCents <= 0) return null;
+  return `$${Math.round(sponsor.monthlyAmountCents / 100).toLocaleString("en-US")}`;
 }
 
 export interface ProjectStatus {

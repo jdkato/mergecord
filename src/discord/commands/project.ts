@@ -3,7 +3,7 @@ import { MessageFlags, SlashCommandBuilder, type AutocompleteInteraction, type C
 import { gatherProjectStatus } from "../../dashboard/service.js";
 import type { BotContext } from "../context.js";
 import { issuesEmbed, projectStatusView, releaseEmbed, sponsorsEmbed } from "../embeds.js";
-import { loadSupporters } from "../../sponsors/service.js";
+import { selectSpotlight, summarizeSponsors } from "../../sponsors/service.js";
 import type { Command } from "./types.js";
 
 export const projectCommand: Command = {
@@ -172,16 +172,16 @@ export const sponsorsCommand: Command = {
     const share = interaction.options.getBoolean("share") ?? false;
     await interaction.deferReply(share ? {} : { flags: MessageFlags.Ephemeral });
 
-    const [total, supporters] = await Promise.all([
-      ctx.store.countActiveSponsors(),
-      loadSupporters(ctx.store),
-    ]);
+    // One pass over the stored sponsorships answers everything the embed
+    // needs — the total, the split across platforms, and who can be named —
+    // so the count and the names can never disagree.
+    const summary = summarizeSponsors(await ctx.store.listActiveSponsorships());
+    const spotlight = selectSpotlight(ctx.config, summary.named);
 
-    // Names come from sponsorships that carry a public GitHub login; the count
-    // covers everyone, including anonymous and private sponsors. Amounts are
-    // never rendered.
+    // The embed decides how many names fit; it counts whoever is left over,
+    // which a slice here could only get wrong.
     await interaction.editReply({
-      embeds: [sponsorsEmbed(ctx.config, { total, supporters: [...supporters.values()].slice(0, 40) })],
+      embeds: [sponsorsEmbed(ctx.config, summary, spotlight)],
     });
   },
 };

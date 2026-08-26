@@ -29,6 +29,9 @@ interface SponsorshipRow {
   provider: string;
   provider_account_id: string;
   github_login: string | null;
+  handle: string | null;
+  display_name: string | null;
+  is_public: number;
   monthly_amount_cents: number;
   active: number;
   updated_at: number;
@@ -80,6 +83,9 @@ function toSponsorship(row: SponsorshipRow): SponsorshipRecord {
     provider: row.provider as SponsorProvider,
     providerAccountId: row.provider_account_id,
     githubLogin: row.github_login,
+    handle: row.handle,
+    displayName: row.display_name,
+    isPublic: row.is_public === 1,
     monthlyAmountCents: row.monthly_amount_cents,
     active: row.active === 1,
     updatedAt: fromEpoch(row.updated_at),
@@ -175,10 +181,15 @@ export class SqliteStore implements Store {
     const now = toEpoch(new Date());
     const upsert = this.db.prepare(
       `INSERT INTO sponsorships
-         (provider, provider_account_id, github_login, monthly_amount_cents, active, updated_at)
-       VALUES (@provider, @providerAccountId, @githubLogin, @monthlyAmountCents, @active, @updatedAt)
+         (provider, provider_account_id, github_login, handle, display_name, is_public,
+          monthly_amount_cents, active, updated_at)
+       VALUES (@provider, @providerAccountId, @githubLogin, @handle, @displayName, @isPublic,
+               @monthlyAmountCents, @active, @updatedAt)
        ON CONFLICT (provider, provider_account_id) DO UPDATE SET
          github_login         = excluded.github_login,
+         handle               = excluded.handle,
+         display_name         = excluded.display_name,
+         is_public            = excluded.is_public,
          monthly_amount_cents = excluded.monthly_amount_cents,
          active               = excluded.active,
          updated_at           = excluded.updated_at`,
@@ -196,6 +207,9 @@ export class SqliteStore implements Store {
           provider,
           providerAccountId: record.providerAccountId,
           githubLogin: record.githubLogin,
+          handle: record.handle,
+          displayName: record.displayName,
+          isPublic: record.isPublic ? 1 : 0,
           monthlyAmountCents: record.monthlyAmountCents,
           active: record.active ? 1 : 0,
           updatedAt: now,
@@ -208,10 +222,15 @@ export class SqliteStore implements Store {
     this.db
       .prepare(
         `INSERT INTO sponsorships
-           (provider, provider_account_id, github_login, monthly_amount_cents, active, updated_at)
-         VALUES (@provider, @providerAccountId, @githubLogin, @monthlyAmountCents, @active, @updatedAt)
+           (provider, provider_account_id, github_login, handle, display_name, is_public,
+            monthly_amount_cents, active, updated_at)
+         VALUES (@provider, @providerAccountId, @githubLogin, @handle, @displayName, @isPublic,
+                 @monthlyAmountCents, @active, @updatedAt)
          ON CONFLICT (provider, provider_account_id) DO UPDATE SET
            github_login         = excluded.github_login,
+           handle               = excluded.handle,
+           display_name         = excluded.display_name,
+           is_public            = excluded.is_public,
            monthly_amount_cents = excluded.monthly_amount_cents,
            active               = excluded.active,
            updated_at           = excluded.updated_at`,
@@ -220,6 +239,9 @@ export class SqliteStore implements Store {
         provider: record.provider,
         providerAccountId: record.providerAccountId,
         githubLogin: record.githubLogin,
+        handle: record.handle,
+        displayName: record.displayName,
+        isPublic: record.isPublic ? 1 : 0,
         monthlyAmountCents: record.monthlyAmountCents,
         active: record.active ? 1 : 0,
         updatedAt: toEpoch(new Date()),

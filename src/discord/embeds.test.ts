@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { linkifyReleaseNotes, parseWelcome, releaseTitle } from "./embeds.js";
+import { parseConfig } from "../config/load.js";
+import { selectSpotlight, summarizeSponsors } from "../sponsors/service.js";
+import type { SponsorshipRecord } from "../store/types.js";
+import { linkifyReleaseNotes, parseWelcome, releaseTitle, sponsorsEmbed } from "./embeds.js";
 
 describe("releaseTitle", () => {
   it("appends the name only when it says something the tag does not", () => {
@@ -56,5 +59,117 @@ describe("parseWelcome", () => {
 
   it("returns null for a message that is not a welcome", () => {
     assert.deepEqual(parseWelcome(["## 📦 New package"]), { mention: null, wavers: [] });
+  });
+});
+
+describe("sponsorsEmbed", () => {
+  const config = (extra = "") =>
+    parseConfig(`
+project:
+  name: Vale
+github:
+  organization: vale-cli
+  repositories:
+    - vale
+discord:
+  guild_id: "1"
+${extra}
+`);
+
+  const sponsorship = (over: Partial<SponsorshipRecord>): SponsorshipRecord => ({
+    provider: "github_sponsors",
+    providerAccountId: "acct",
+    githubLogin: "napcs",
+    handle: "napcs",
+    displayName: null,
+    isPublic: true,
+    monthlyAmountCents: 500,
+    active: true,
+    updatedAt: new Date(),
+    ...over,
+  });
+
+  const openCollective = sponsorship({
+    provider: "open_collective",
+    providerAccountId: "oc-david",
+    githubLogin: null,
+    handle: "user-faec2777",
+    displayName: "David O'Brien",
+    monthlyAmountCents: 1_000,
+  });
+
+  it("names Open Collective backers alongside GitHub sponsors", () => {
+    const embed = sponsorsEmbed(config(), summarizeSponsors([sponsorship({}), openCollective])).toJSON();
+
+    assert.match(embed.description ?? "", /\*\*2\*\* people and organizations/);
+    assert.match(embed.description ?? "", /1 through GitHub Sponsors · 1 through Open Collective/);
+    assert.match(embed.fields?.[0]?.value ?? "", /\[David O'Brien\]\(https:\/\/opencollective\.com\/user-faec2777\)/);
+    assert.match(embed.fields?.[0]?.value ?? "", /\[@napcs\]\(https:\/\/github\.com\/napcs\)/);
+  });
+
+  it("accounts for private sponsors instead of leaving the count unexplained", () => {
+    const embed = sponsorsEmbed(
+      config(),
+      summarizeSponsors([sponsorship({}), sponsorship({ providerAccountId: "b", githubLogin: "quiet", isPublic: false })]),
+    ).toJSON();
+
+    assert.match(embed.description ?? "", /\*\*2\*\* people and organizations/);
+    assert.match(embed.description ?? "", /One gives privately and is not named here\./);
+    assert.doesNotMatch(embed.fields?.[0]?.value ?? "", /quiet/);
+  });
+
+  it("gives a spotlighted sponsor its own line, and does not repeat them in the list", () => {
+    const settings = "sponsors:\n  page_url: https://vale.sh/sponsor\n  spotlight:\n    notes:\n      user-faec2777: Writes the docs Vale checks";
+    const summary = summarizeSponsors([sponsorship({}), openCollective]);
+    const embed = sponsorsEmbed(
+      config(settings),
+      summary,
+      selectSpotlight(config(settings), summary.named),
+    ).toJSON();
+
+    assert.equal(embed.url, "https://vale.sh/sponsor");
+    assert.equal(embed.fields?.[0]?.name, "Sponsor spotlight");
+    assert.match(embed.fields?.[0]?.value ?? "", /\*\*David O'Brien\*\*.+ — Writes the docs Vale checks/);
+    assert.equal(embed.fields?.[1]?.name, "Also supporting");
+    assert.doesNotMatch(embed.fields?.[1]?.value ?? "", /David/);
+  });
+
+  it("shows what a spotlighted sponsor gives only where amounts are public", () => {
+    const withThreshold = "sponsors:\n  spotlight:\n    minimum_monthly: 5";
+    const summary = summarizeSponsors([openCollective]);
+
+    const private_ = sponsorsEmbed(
+      config(withThreshold),
+      summary,
+      selectSpotlight(config(withThreshold), summary.named),
+    ).toJSON();
+    assert.doesNotMatch(private_.fields?.[0]?.value ?? "", /\$/);
+
+    const settings = `${withThreshold}\nprivacy:\n  public_sponsor_amounts: true`;
+    const shown = sponsorsEmbed(
+      config(settings),
+      summary,
+      selectSpotlight(config(settings), summary.named),
+    ).toJSON();
+    assert.match(shown.fields?.[0]?.value ?? "", /— \$10 a month/);
+  });
+
+  it("counts the sponsors a field cannot hold, rather than cutting through a link", () => {
+    const many = Array.from({ length: 60 }, (_, index) =>
+      sponsorship({ providerAccountId: `a${index}`, githubLogin: `sponsor-number-${index}` }),
+    );
+
+    const value = sponsorsEmbed(config(), summarizeSponsors(many)).toJSON().fields?.[0]?.value ?? "";
+
+    assert.ok(value.length <= 1024);
+    assert.match(value, /, and \d+ more$/);
+    // Every rendered link is whole.
+    assert.equal(value.split("[").length, value.split("](").length);
+  });
+
+  it("says so plainly when nobody is sponsoring yet", () => {
+    const embed = sponsorsEmbed(config(), summarizeSponsors([])).toJSON();
+    assert.equal(embed.description, "Vale has no recurring sponsors yet.");
+    assert.equal(embed.fields, undefined);
   });
 });

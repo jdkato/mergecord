@@ -22,7 +22,22 @@ export interface SponsorshipRecord {
   providerAccountId: string;
   /** GitHub login when the provider exposes one, used to match to an identity link. */
   githubLogin: string | null;
-  /** Recurring monthly support in cents. Used for tier thresholds, never displayed. */
+  /**
+   * The handle this sponsorship carries on its own provider — a GitHub login,
+   * or an Open Collective slug. Kept alongside `githubLogin` because an Open
+   * Collective backer who has published no GitHub profile still has a name and
+   * a public page; without this they could only ever be counted, never named.
+   */
+  handle: string | null;
+  /** The provider's own display name, when it has one ("GitBook", not "gitbook"). */
+  displayName: string | null;
+  /**
+   * Whether the sponsorship may be named publicly. Private GitHub sponsorships
+   * and incognito Open Collective contributions still count and still grant
+   * roles; they are only ever listed as a number.
+   */
+  isPublic: boolean;
+  /** Recurring monthly support in cents. Used for tier thresholds, and shown only if configured. */
   monthlyAmountCents: number;
   active: boolean;
   updatedAt: Date;

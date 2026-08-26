@@ -1,4 +1,4 @@
-import type { RoleCriterion, SponsorProvider } from "../config/schema.js";
+import type { MergecordConfig, RoleCriterion, SponsorProvider } from "../config/schema.js";
 import { fetchGitHubSponsors } from "../github/sponsors.js";
 import type { GitHubClient } from "../github/client.js";
 import type { OpenCollectiveClient } from "../opencollective/client.js";
@@ -98,6 +98,12 @@ export async function syncSponsors(
         provider: "github_sponsors" as const,
         providerAccountId: sponsorship.accountId,
         githubLogin: sponsorship.login,
+        handle: sponsorship.login,
+        // GitHub Sponsors exposes no display name for a sponsor, only a login.
+        displayName: null,
+        // A private sponsorship grants roles like any other, but is only ever
+        // reported as part of a count.
+        isPublic: sponsorship.privacyLevel === "PUBLIC",
         monthlyAmountCents: sponsorship.monthlyAmountCents,
         active: true,
       }));
@@ -121,6 +127,9 @@ export async function syncSponsors(
           provider: "open_collective" as const,
           providerAccountId: member.accountId,
           githubLogin: member.githubLogin,
+          handle: member.slug,
+          displayName: member.name,
+          isPublic: member.isPublic,
           monthlyAmountCents: member.monthlyAmountCents,
           active: true,
         }));
@@ -141,4 +150,197 @@ export async function syncSponsors(
 /** Current supporter state, keyed by lowercased GitHub login. */
 export async function loadSupporters(store: Store): Promise<Map<string, SupporterStatus>> {
   return aggregateSupporters(await store.listActiveSponsorships());
+}
+
+/* -------------------------------------------------------------------------- */
+/* The public view                                                            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * A sponsor as the community sees them, rather than as roles see them.
+ *
+ * `aggregateSupporters` above answers "which Discord member has earned what",
+ * so it can only work with sponsorships carrying a GitHub login. This answers
+ * "who is supporting this project", which is a wider question: an Open
+ * Collective backer with no GitHub profile has a name and a public page even
+ * though no Discord role can ever be derived from them.
+ */
+export interface PublicSponsor {
+  /** Provider-native handles this sponsor is known by, lowercased. */
+  handles: string[];
+  /** The provider's display name, when one exists ("GitBook"). */
+  displayName: string | null;
+  githubLogin: string | null;
+  /** Profile page, preferring GitHub when the sponsor has one. */
+  url: string | null;
+  providers: SponsorProvider[];
+  monthlyAmountCents: number;
+}
+
+export interface SponsorSummary {
+  /** Everyone currently supporting the project, named or not. */
+  total: number;
+  /** How many give through each platform. Someone on both is counted in both. */
+  byProvider: { githubSponsors: number; openCollective: number };
+  /** Sponsors who can be named, most support first. */
+  named: PublicSponsor[];
+  /**
+   * Sponsors who cannot be named: private GitHub sponsorships and incognito
+   * Open Collective contributions. Reported as a number so that the total
+   * always adds up, rather than leaving people to wonder who is missing.
+   */
+  unnamed: number;
+}
+
+/**
+ * One person may hold several sponsorships — one per platform, and one per
+ * order on Open Collective. They are keyed exactly as `countActiveSponsors`
+ * keys them, so the total here and the total in the store never disagree.
+ */
+function identityKey(record: SponsorshipRecord): string {
+  return record.githubLogin
+    ? record.githubLogin.toLowerCase()
+    : `${record.provider}:${record.providerAccountId}`;
+}
+
+function profileUrl(record: SponsorshipRecord): string | null {
+  if (record.githubLogin) return `https://github.com/${record.githubLogin}`;
+  if (record.provider === "open_collective" && record.handle) {
+    return `https://opencollective.com/${record.handle}`;
+  }
+  return null;
+}
+
+/** The whole public picture of who is supporting the project, in one pass. */
+export function summarizeSponsors(records: SponsorshipRecord[]): SponsorSummary {
+  const active = records.filter((record) => record.active);
+  const identities = new Set<string>();
+  const providers = { githubSponsors: new Set<string>(), openCollective: new Set<string>() };
+  const named = new Map<string, PublicSponsor>();
+  const unnamed = new Set<string>();
+
+  for (const record of active) {
+    const key = identityKey(record);
+    identities.add(key);
+
+    if (record.provider === "github_sponsors") providers.githubSponsors.add(key);
+    else providers.openCollective.add(key);
+
+    // Someone giving publicly on one platform and privately on the other is
+    // named: they have already published that much themselves. The private
+    // contribution is left out of their total, which stays theirs to disclose.
+    if (!record.isPublic) {
+      unnamed.add(key);
+      continue;
+    }
+
+    const existing = named.get(key);
+    if (!existing) {
+      named.set(key, {
+        handles: record.handle ? [record.handle.toLowerCase()] : [],
+        displayName: record.displayName,
+        githubLogin: record.githubLogin,
+        url: profileUrl(record),
+        providers: [record.provider],
+        monthlyAmountCents: record.monthlyAmountCents,
+      });
+      continue;
+    }
+
+    existing.monthlyAmountCents += record.monthlyAmountCents;
+    if (!existing.providers.includes(record.provider)) existing.providers.push(record.provider);
+    if (record.handle && !existing.handles.includes(record.handle.toLowerCase())) {
+      existing.handles.push(record.handle.toLowerCase());
+    }
+    // A name beats a handle, and a GitHub profile beats an Open Collective one.
+    existing.displayName ??= record.displayName;
+    if (!existing.githubLogin && record.githubLogin) {
+      existing.githubLogin = record.githubLogin;
+      existing.url = profileUrl(record);
+    }
+    existing.url ??= profileUrl(record);
+  }
+
+  for (const key of named.keys()) unnamed.delete(key);
+
+  return {
+    total: identities.size,
+    byProvider: {
+      githubSponsors: providers.githubSponsors.size,
+      openCollective: providers.openCollective.size,
+    },
+    named: [...named.values()].sort(compareSponsors),
+    unnamed: unnamed.size,
+  };
+}
+
+/** Most support first; ties broken by name so the order never wobbles. */
+function compareSponsors(a: PublicSponsor, b: PublicSponsor): number {
+  if (a.monthlyAmountCents !== b.monthlyAmountCents) {
+    return b.monthlyAmountCents - a.monthlyAmountCents;
+  }
+  return sponsorLabel(a).localeCompare(sponsorLabel(b), "en", { sensitivity: "base" });
+}
+
+/** How a sponsor is written: their own name if they have one, else a handle. */
+export function sponsorLabel(sponsor: PublicSponsor): string {
+  if (sponsor.displayName) return sponsor.displayName;
+  if (sponsor.githubLogin) return `@${sponsor.githubLogin}`;
+  return sponsor.handles[0] ?? "A supporter";
+}
+
+export interface SpotlightEntry {
+  sponsor: PublicSponsor;
+  /** The configured line about what they do with the project, when there is one. */
+  note: string | null;
+}
+
+/**
+ * The sponsors given their own line rather than a name in the list.
+ *
+ * Two ways in, because projects mean two different things by a spotlight: a
+ * threshold ("everyone at $1,000/month or more"), and an editorial note about
+ * a particular sponsor. A note wins over an amount — it is the more
+ * deliberate signal, and it is how support that never touched either platform
+ * gets credited.
+ */
+export function selectSpotlight(
+  config: MergecordConfig,
+  sponsors: PublicSponsor[],
+): SpotlightEntry[] {
+  const spotlight = config.sponsors.spotlight;
+  if (!spotlight) return [];
+
+  const entries: SpotlightEntry[] = [];
+
+  for (const sponsor of sponsors) {
+    const note = findNote(spotlight.notes, sponsor);
+    const meetsThreshold =
+      spotlight.minimumMonthlyCents !== null &&
+      sponsor.monthlyAmountCents >= spotlight.minimumMonthlyCents;
+
+    if (note === null && !meetsThreshold) continue;
+    entries.push({ sponsor, note });
+  }
+
+  return entries
+    .sort((a, b) => {
+      if ((a.note === null) !== (b.note === null)) return a.note === null ? 1 : -1;
+      return compareSponsors(a.sponsor, b.sponsor);
+    })
+    .slice(0, spotlight.limit);
+}
+
+function findNote(notes: Map<string, string>, sponsor: PublicSponsor): string | null {
+  if (sponsor.githubLogin) {
+    const note = notes.get(sponsor.githubLogin.toLowerCase());
+    if (note) return note;
+  }
+
+  for (const handle of sponsor.handles) {
+    const note = notes.get(handle);
+    if (note) return note;
+  }
+
+  return null;
 }

@@ -171,6 +171,17 @@ export const MIGRATIONS: string[] = [
     first_seen_at INTEGER NOT NULL
   );
   `,
+
+  // 10 — enough about a sponsor to name them. Existing rows default to not
+  // public: privacy was not stored before, so assuming public would name a
+  // private sponsor. The sponsor sync runs at startup and rewrites every row
+  // from the provider, which restores the public ones within moments.
+  `
+  ALTER TABLE sponsorships ADD COLUMN handle       TEXT;
+  ALTER TABLE sponsorships ADD COLUMN display_name TEXT;
+  ALTER TABLE sponsorships ADD COLUMN is_public    INTEGER NOT NULL DEFAULT 0;
+  UPDATE sponsorships SET handle = github_login WHERE github_login IS NOT NULL;
+  `,
 ];
 
 export function migrate(db: Database): number {

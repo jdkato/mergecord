@@ -248,6 +248,7 @@ Everything else is optional and independent. Copy the block you want from
 | Release announcements | `discord.channels.releases` | — |
 | Live status dashboard | `discord.channels.status` | — |
 | Sponsor roles | a `sponsor` role + `opencollective` | `read:org` + `read:user` on the token |
+| Sponsor spotlights in `/sponsors` | `sponsors` | — |
 | Documentation search | `gitbook` | `GITBOOK_TOKEN` |
 | Package registry and roles | `packages` | — |
 | Events in Discord | `events` | Manage Events permission |

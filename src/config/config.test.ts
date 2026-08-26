@@ -422,6 +422,46 @@ roles:
   });
 });
 
+describe("sponsors", () => {
+  it("has no spotlight and no page until the project configures one", () => {
+    const config = parseConfig(MINIMAL);
+    assert.equal(config.sponsors.pageUrl, null);
+    assert.equal(config.sponsors.spotlight, null);
+  });
+
+  it("reads a threshold in whole currency units, and notes case-insensitively", () => {
+    const config = parseConfig(`${MINIMAL}
+sponsors:
+  page_url: https://vale.sh/sponsor
+  spotlight:
+    minimum_monthly: 1000
+    notes:
+      Mintlify: Ships Vale as a built-in CI check
+`);
+
+    assert.equal(config.sponsors.pageUrl, "https://vale.sh/sponsor");
+    assert.equal(config.sponsors.spotlight?.minimumMonthlyCents, 100_000);
+    assert.equal(config.sponsors.spotlight?.notes.get("mintlify"), "Ships Vale as a built-in CI check");
+    // A spotlight of unbounded length would overflow the embed field.
+    assert.equal(config.sponsors.spotlight?.limit, 4);
+  });
+
+  it("allows notes alone, so a threshold is not forced on a project", () => {
+    const config = parseConfig(`${MINIMAL}
+sponsors:
+  spotlight:
+    notes:
+      algolia: Powers documentation search
+`);
+
+    assert.equal(config.sponsors.spotlight?.minimumMonthlyCents, null);
+  });
+
+  it("rejects a sponsorship page that is not a URL", () => {
+    assert.throws(() => parseConfig(`${MINIMAL}\nsponsors:\n  page_url: vale.sh/sponsor\n`), ConfigError);
+  });
+});
+
 describe("the shipped minimal config", () => {
   // The starting point the guide hands people. It has to parse with no
   // environment set at all, or the very first step of setup fails.
@@ -444,6 +484,7 @@ describe("the shipped minimal config", () => {
     assert.equal(config.faq, undefined);
     assert.equal(config.events, undefined);
     assert.equal(config.openCollective, undefined);
+    assert.equal(config.sponsors.spotlight, null);
   });
 });
 

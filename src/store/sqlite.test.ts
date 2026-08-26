@@ -48,6 +48,9 @@ describe("sponsorships", () => {
     provider: "github_sponsors" as const,
     providerAccountId: id,
     githubLogin: login,
+    handle: login,
+    displayName: null,
+    isPublic: true,
     monthlyAmountCents: cents,
     active: true,
   });
@@ -90,6 +93,33 @@ describe("sponsorships", () => {
   it("counts anonymous sponsorships separately", async () => {
     await store.replaceSponsorships("github_sponsors", [record("a", 500), record("b", 500)]);
     assert.equal(await store.countActiveSponsors(), 2);
+  });
+
+  it("keeps the details a backer can be named by", async () => {
+    await store.replaceSponsorships("open_collective", [
+      {
+        ...record("oc1", 1_000),
+        provider: "open_collective" as const,
+        handle: "user-faec2777",
+        displayName: "David O'Brien",
+      },
+    ]);
+
+    const [stored] = await store.listActiveSponsorships();
+    assert.equal(stored?.handle, "user-faec2777");
+    assert.equal(stored?.displayName, "David O'Brien");
+    assert.equal(stored?.isPublic, true);
+  });
+
+  it("remembers that a sponsorship is private", async () => {
+    await store.replaceSponsorships("github_sponsors", [
+      { ...record("a", 500, "alice"), isPublic: false },
+    ]);
+
+    const [stored] = await store.listActiveSponsorships();
+    assert.equal(stored?.isPublic, false);
+    // Private or not, they are still supporting the project.
+    assert.equal(await store.countActiveSponsors(), 1);
   });
 });
 

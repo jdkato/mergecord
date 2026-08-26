@@ -39,6 +39,28 @@ github:
 opencollective:
   slug: vale
 
+# Optional. Shapes the /sponsors reply. Sponsors from both platforms are
+# always listed; this only decides what is linked and who gets their own line.
+sponsors:
+  # The project's own sponsorship page, linked from the reply.
+  page_url: https://vale.sh/sponsor
+
+  # A handful of sponsors given their own line rather than a name in the list.
+  # Remove the block to list everybody the same way.
+  spotlight:
+    # Recurring monthly support, in whole currency units, that earns a
+    # spotlight. Omit it to spotlight only the sponsors named below.
+    minimum_monthly: 100
+
+    # At most this many spotlights, most support first.
+    limit: 4
+
+    # One line on what a sponsor does with the project, keyed by GitHub login
+    # or Open Collective slug. A sponsor named here is spotlighted whatever
+    # they give, so support arriving outside either platform still shows.
+    notes:
+      mintlify: Ships Vale as a built-in CI check
+
 discord:
   guild_id: "${DISCORD_GUILD_ID}"
 

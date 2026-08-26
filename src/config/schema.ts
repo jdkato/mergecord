@@ -122,6 +122,37 @@ export const configSchema = z.object({
     })
     .optional(),
 
+  sponsors: z
+    .object({
+      /** The project's own sponsorship page, linked from the /sponsors reply. */
+      page_url: z.string().url().optional(),
+      /**
+       * Sponsors given their own line in /sponsors, rather than a name in the
+       * list. A project usually reserves this for the handful of sponsors
+       * whose support is load-bearing.
+       */
+      spotlight: z
+        .object({
+          /**
+           * Minimum recurring monthly support, in whole currency units, to be
+           * spotlighted. Omitted means no threshold: only sponsors named in
+           * `notes` are spotlighted.
+           */
+          minimum_monthly: z.number().positive().optional(),
+          /** How many spotlights to render at most, newest support first. */
+          limit: z.number().int().positive().default(4),
+          /**
+           * One line on what a sponsor does with the project, keyed by GitHub
+           * login or Open Collective slug. A sponsor with a note is
+           * spotlighted whatever they give, so support that arrives outside
+           * these two platforms can still be credited.
+           */
+          notes: z.record(z.string().min(1), z.string().min(1)).default({}),
+        })
+        .optional(),
+    })
+    .optional(),
+
   discord: z.object({
     guild_id: z.string().regex(/^\d+$/, "Expected a numeric Discord guild ID"),
     channels: z
@@ -374,6 +405,17 @@ export interface MergecordConfig {
   feed: { significantPrLabels: string[]; announceNewSponsors: boolean };
   schedule: { reconcileMs: number; releasesMs: number; dashboardMs: number; eventsMs: number };
   privacy: { publicSponsorAmounts: boolean };
+  sponsors: {
+    pageUrl: string | null;
+    /** Null when the project has not opted into a spotlight section. */
+    spotlight: {
+      /** Null when only `notes` decides who is spotlighted. */
+      minimumMonthlyCents: number | null;
+      limit: number;
+      /** Keyed by lowercased GitHub login or Open Collective slug. */
+      notes: Map<string, string>;
+    } | null;
+  };
 }
 
 export class ConfigError extends Error {}
@@ -544,6 +586,26 @@ export function normalize(raw: RawConfig): MergecordConfig {
       dashboardMs: parseDuration(raw.schedule.dashboard),
     },
     privacy: { publicSponsorAmounts: raw.privacy.public_sponsor_amounts },
+    sponsors: {
+      pageUrl: raw.sponsors?.page_url ?? null,
+      spotlight: raw.sponsors?.spotlight
+        ? {
+            minimumMonthlyCents:
+              raw.sponsors.spotlight.minimum_monthly === undefined
+                ? null
+                : Math.round(raw.sponsors.spotlight.minimum_monthly * 100),
+            limit: raw.sponsors.spotlight.limit,
+            // Handles are compared lowercased, since neither platform treats
+            // them as case-sensitive but people write them either way.
+            notes: new Map(
+              Object.entries(raw.sponsors.spotlight.notes).map(([handle, note]) => [
+                handle.toLowerCase(),
+                note,
+              ]),
+            ),
+          }
+        : null,
+    },
   };
 
   if (raw.opencollective) config.openCollective = raw.opencollective;

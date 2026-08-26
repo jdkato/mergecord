@@ -58,6 +58,17 @@ github:
 opencollective:
   slug: vale
 
+sponsors:
+  page_url: https://vale.sh/sponsor
+
+  # Sponsor spotlights, keyed by GitHub login or Open Collective slug. A key
+  # matching nobody currently sponsoring is simply not rendered, so verify the
+  # handle on the sponsor's profile rather than guessing it from their name.
+  # spotlight:
+  #   notes:
+  #     mintlify: Ships Vale as a built-in CI check
+  #     promptless: Runs Vale on every doc its agents write
+
 discord:
   guild_id: "${DISCORD_GUILD_ID}"
 

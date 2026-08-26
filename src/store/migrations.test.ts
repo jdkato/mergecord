@@ -63,6 +63,28 @@ describe("migrations", () => {
     assert.equal(row?.github_login, "alice");
   });
 
+  it("does not name a sponsor whose privacy was never recorded", () => {
+    // Before the sponsorship columns existed there was no way to know whether
+    // a sponsorship was public, so an upgraded row must not be named until the
+    // next sync says it may be.
+    const db = openAtVersion(9);
+    db.prepare(
+      `INSERT INTO sponsorships
+         (provider, provider_account_id, github_login, monthly_amount_cents, active, updated_at)
+       VALUES (?, ?, ?, ?, 1, ?)`,
+    ).run("github_sponsors", "acct", "alice", 500, Date.now());
+
+    migrate(db);
+
+    const row = db.prepare("SELECT handle, is_public FROM sponsorships").get() as {
+      handle: string | null;
+      is_public: number;
+    };
+    assert.equal(row.is_public, 0);
+    // The login was always a usable handle, so it carries across.
+    assert.equal(row.handle, "alice");
+  });
+
   it("creates the same schema whether upgrading or starting fresh", () => {
     const upgraded = openAtVersion(1);
     migrate(upgraded);

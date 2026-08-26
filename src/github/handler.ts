@@ -159,6 +159,10 @@ async function handleSponsorship(
     provider: "github_sponsors",
     providerAccountId: event.accountId,
     githubLogin: event.login,
+    handle: event.login,
+    // GitHub Sponsors carries no display name, only a login.
+    displayName: null,
+    isPublic: !event.isPrivate,
     monthlyAmountCents: event.monthlyAmountCents,
     // A one-time payment carries no recurring status to grant a role from.
     active: !ending && !event.isOneTime,

@@ -16,10 +16,14 @@ export interface OpenCollectiveMember {
   /** Open Collective account ID, stable across slug changes. */
   accountId: string;
   slug: string;
+  /** The backer's own display name — "GitBook" rather than "gitbook". */
+  name: string | null;
   /** GitHub login when the backer has linked a GitHub profile. */
   githubLogin: string | null;
   monthlyAmountCents: number;
   isActive: boolean;
+  /** False for incognito contributions, which are counted but never named. */
+  isPublic: boolean;
 }
 
 interface OrdersResponse {
@@ -32,6 +36,8 @@ interface OrdersResponse {
         fromAccount: {
           id: string;
           slug: string;
+          name: string | null;
+          isIncognito?: boolean;
           socialLinks: { type: string; url: string }[] | null;
         } | null;
       }[];
@@ -57,6 +63,10 @@ const ORDERS_QUERY = `
           fromAccount {
             id
             slug
+            name
+            # Only an individual can contribute incognito; an organization
+            # always gives under its own name.
+            ... on Individual { isIncognito }
             socialLinks { type url }
           }
         }
@@ -122,9 +132,11 @@ export class OpenCollectiveClient {
         members.push({
           accountId: node.fromAccount.id,
           slug: node.fromAccount.slug,
+          name: node.fromAccount.name,
           githubLogin: extractGithubLogin(node.fromAccount.socialLinks),
           monthlyAmountCents: monthlyValue(node),
           isActive: true,
+          isPublic: node.fromAccount.isIncognito !== true,
         });
       }
 

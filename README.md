@@ -424,6 +424,65 @@ Event lists are written for humans, so the reading is deliberately strict:
 If the project moves an event, the change is carried across to Discord. If
 someone deletes the Discord event, the next sync recreates it.
 
+## Sponsors
+
+`/sponsors` answers who is supporting the project, across both funding
+platforms at once. GitHub Sponsors and Open Collective are treated as the same
+underlying idea of support throughout — including here, where the reply gives
+the combined total, the split between the two, and everyone who can be named.
+
+**An Open Collective backer is named even without a GitHub account.** Matching
+a backer to a Discord member needs a GitHub profile, so the listing used to be
+GitHub logins alone. That quietly dropped every backer who had not published
+one: they were counted in the total but never appeared beneath it, so the
+reply showed a number that did not match the names under it. Backers are now
+listed under their own name, linked to their Open Collective profile, whether
+or not a Discord identity can ever be derived from them.
+
+**Somebody giving on both platforms is one sponsor, not two.** Support is
+summed across platforms, exactly as it is for tier thresholds, and they are
+listed once under whichever name and profile says most about them.
+
+**Whoever cannot be named is still accounted for.** Private GitHub
+sponsorships and incognito Open Collective contributions are reported as a
+count — "3 give privately and are not named here" — so the total always adds
+up rather than leaving a gap for people to wonder about.
+
+### Sponsor spotlights
+
+Most projects have a few sponsors whose support is load-bearing, and a list
+sorted by amount says that badly. A spotlight gives them their own line:
+
+```yaml
+sponsors:
+  page_url: https://vale.sh/sponsor
+  spotlight:
+    minimum_monthly: 100
+    limit: 4
+    notes:
+      mintlify: Ships Vale as a built-in CI check
+```
+
+There are two ways into the spotlight, because projects mean two different
+things by it:
+
+- **`minimum_monthly`** — a threshold, in whole currency units of recurring
+  monthly support. Leave it out and only the sponsors named in `notes` are
+  spotlighted.
+- **`notes`** — one line on what a sponsor does with the project, keyed by
+  GitHub login or Open Collective slug. A sponsor with a note is spotlighted
+  whatever they give, which is also how support that arrived outside either
+  platform gets credited.
+
+A note is the more deliberate signal, so annotated sponsors sort first. Keys
+are matched case-insensitively against both platforms' handles; a key matching
+nobody who currently sponsors is simply not rendered, so check the handle on
+the sponsor's own profile rather than guessing it from their name. Spotlighted
+sponsors are not repeated in the list below.
+
+`page_url` links the reply to the project's own sponsorship page, which is
+always the fuller answer — the embed is a summary of it, not a replacement.
+
 ## Package registry
 
 Many projects keep a machine-readable list of community packages, plugins, or
@@ -519,9 +578,15 @@ permission.
 
 ## Privacy
 
-- Sponsorship amounts are never displayed. They are stored only because tier
+- Sponsorship amounts are private by default. They are stored because tier
   thresholds have to be evaluated, and `/sponsors` shows who supports the
-  project, never how much.
+  project rather than how much. A project that publishes its funding anyway can
+  set `privacy.public_sponsor_amounts: true`, which shows monthly amounts
+  beside spotlighted sponsors and nowhere else. They render as US dollars, so
+  a collective raising in another currency should leave it off.
+- A private GitHub sponsorship, or an incognito Open Collective contribution,
+  is never named. It still earns roles and still counts towards the total,
+  which is reported as a number of sponsors giving privately.
 - Email addresses are never requested or stored. Open Collective backers are
   matched through the GitHub profile they have already made public.
 - OAuth requests only `read:user`. The resulting token identifies the user once
