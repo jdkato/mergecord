@@ -41,11 +41,11 @@ surprises you later.
 
 Best when you already run a server, or you want the lowest bill.
 
-On DigitalOcean, the **$6/month Basic Droplet** (1 GiB, 25 GiB SSD) is the one
-to take. The $4 tier has 512 MiB, which runs Forgecord fine but is tight for
-building it — `npm ci` plus a TypeScript compile plus a `better-sqlite3` native
-build can exhaust it. If you want the $4 tier anyway, either add a swap file or
-build the image elsewhere and ship the artifact.
+On DigitalOcean, the **$4/month Basic Droplet** (512 MiB, 10 GiB SSD) is
+enough, provided you deploy a built image rather than compiling on the box —
+see [Build somewhere else](#build-somewhere-else). Forgecord needs a couple of
+hundred megabytes at rest. Take the $6 tier if you want headroom, not because
+you need it.
 
 ### Fly.io — good fit, minimal operations
 
@@ -176,6 +176,41 @@ plus a Managed Database. The interface was designed to allow exactly that, but
 only SQLite is implemented today, and a managed Postgres costs more per month
 than the Droplet that would not have needed one. Take the Droplet.
 
+## Build somewhere else
+
+Nothing should ever be compiled on the machine running the bot. A build is a
+short burst of heavy work — dependency installation, a TypeScript compile, a
+`better-sqlite3` native build — and sizing a server for a burst it does once a
+month means paying continuously for something you need briefly.
+
+Build in CI, publish an image, and let the server pull a finished artifact.
+That decouples what the build wants from what the bot needs, and a broken build
+then fails in CI rather than halfway through a deploy on the machine that is
+supposed to be serving.
+
+The repository ships two workflows:
+
+- **`.github/workflows/ci.yml`** — typecheck, tests, and a Docker build on every
+  push and pull request, so a broken image is caught before a release rather
+  than at deploy time.
+- **`.github/workflows/release.yml`** — builds and pushes to GHCR on a `v*` tag.
+
+Deploying is then a pull:
+
+```console
+$ docker pull ghcr.io/jdkato/forgecord:latest
+$ docker rm -f forgecord
+$ docker run -d --name forgecord \
+    --restart unless-stopped \
+    -p 3000:3000 \
+    -v forgecord-data:/data \
+    --env-file .env \
+    ghcr.io/jdkato/forgecord:latest
+```
+
+Building from source on the server still works and is fine on a machine with
+headroom. It is just not the thing to size the server around.
+
 ## Before you start
 
 You need four things from Discord and GitHub.
@@ -242,12 +277,15 @@ could otherwise forge project events.
 
 ## Setting it up
 
+Configuration is the same whether you run the published image or build from
+source. For the image, you still want the repository for its templates:
+
 ```console
 $ git clone https://github.com/jdkato/forgecord
 $ cd forgecord
-$ npm install
-$ npm run build
 ```
+
+Add `npm install && npm run build` only if you intend to run from source.
 
 Copy both templates and fill them in:
 
@@ -371,6 +409,8 @@ $ sqlite3 /var/lib/forgecord/forgecord.db ".backup '/backups/forgecord-$(date +%
 ```
 
 ### Upgrading
+
+Pull the new image and recreate the container. From source instead:
 
 ```console
 $ git pull && npm ci && npm run build
