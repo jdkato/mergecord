@@ -105,6 +105,46 @@ $ docker run -d --name forgecord \
 Override the baked-in config without rebuilding by bind-mounting over it:
 `-v $(pwd)/config:/app/config:ro`.
 
+### Free Discord bot panels
+
+A category worth understanding rather than dismissing. Hosts like
+[Wispbyte](https://wispbyte.com/free-discord-bot-hosting) and
+[Pella](https://www.pella.app/) offer free always-on containers aimed
+specifically at Discord bots, usually a Pterodactyl-style panel: upload files,
+pick a Node version, press start.
+
+For a *typical* Discord bot — no state, no inbound HTTP — they are a reasonable
+fit. Forgecord asks for two things more than that bot does, and both are where
+these hosts get thin.
+
+**Check the renewal terms before anything else.** Pella's free tier requires
+manual renewal roughly every 24 hours and grants about 16 hours per renewal.
+For something that is supposed to hold a gateway connection continuously, that
+is disqualifying: it will be down, and it will be down at times nobody chose.
+Their paid tier (a couple of dollars a month) does not have this problem, at
+which point a VPS is competitive.
+
+**Check whether you get HTTPS, not just a port.** Panel hosts allocate a raw
+TCP port on a shared node — `node.example.com:25565` rather than a hostname
+with a certificate. GitHub will deliver webhooks over plain HTTP, but the OAuth
+callback carries an authorization code, and sending that unencrypted is not
+something to accept for convenience. If the host gives you a port and no TLS,
+put a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/)
+in front: it gives you an HTTPS hostname pointing at the container without
+needing an inbound port at all, and it is free.
+
+Wispbyte looks workable on both counts — Pterodactyl containers have a
+persistent filesystem, and ports are allocated rather than absent — though its
+knowledge base blocked automated fetches, so treat the specifics as unverified
+and check the current terms yourself.
+
+**The wider caution is about what you would be storing there.** Forgecord holds
+the Discord ↔ GitHub identity mapping for your whole community, and that is the
+one thing no reconciliation can rebuild. A shared free panel with no backup
+story, no volume snapshots, and terms that can change is a poor place to keep
+it. For a project that has sponsors and a contributor base, a €4 VPS you
+control is worth the €4.
+
 ### What will not work
 
 **Vercel, Netlify, Cloudflare Workers, AWS Lambda, and other
