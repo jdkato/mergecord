@@ -317,6 +317,24 @@ export function newPackageEmbed(
   return embed;
 }
 
+export function newStyleRepoEmbed(
+  config: ForgecordConfig,
+  repo: { fullName: string; description: string | null; url: string; stars: number },
+  topic: string,
+): EmbedBuilder {
+  const embed = new EmbedBuilder()
+    .setColor(COLORS.info)
+    .setTitle(`🧩 New style repository: ${truncate(repo.fullName, 200)}`)
+    .setURL(repo.url)
+    .setFooter({ text: `${config.project.name} — tagged ${topic}` })
+    .setTimestamp(new Date());
+
+  if (repo.description) embed.setDescription(truncate(repo.description, 1000));
+  if (repo.stars > 0) embed.addFields({ name: "Stars", value: String(repo.stars), inline: true });
+
+  return embed;
+}
+
 export function packagesEmbed(
   config: ForgecordConfig,
   entries: { name: string; description: string | null; homepage: string | null; tags: string[] }[],

@@ -162,6 +162,15 @@ export const MIGRATIONS: string[] = [
     promoted_at         INTEGER NOT NULL
   );
   `,
+
+  // 9 — repositories seen carrying the configured discovery topic, so a newly
+  // tagged style is announced once rather than on every sweep.
+  `
+  CREATE TABLE known_style_repos (
+    full_name     TEXT PRIMARY KEY,
+    first_seen_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function migrate(db: Database): number {

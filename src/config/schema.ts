@@ -196,6 +196,31 @@ export const configSchema = z.object({
     })
     .optional(),
 
+  /**
+   * Algolia DocSearch as the /docs backend, for docs sites that already run
+   * it. The credentials are the site's own public search-only key, so unlike
+   * GitBook this needs no secret in the environment.
+   */
+  algolia: z
+    .object({
+      app_id: z.string().min(1),
+      /** The public search-only API key DocSearch ships in the site's JS. */
+      search_key: z.string().min(1),
+      index: z.string().min(1),
+    })
+    .optional(),
+
+  /**
+   * Announces repositories newly tagged with a GitHub topic in the project
+   * feed. Discovery only: topics are self-applied, so nothing here ever
+   * drives a role.
+   */
+  styles: z
+    .object({
+      github_topic: z.string().min(1),
+    })
+    .optional(),
+
   gitbook: z
     .object({
       /** The GitBook space to search. Found in the space's URL or via the API. */
@@ -340,6 +365,8 @@ export interface ForgecordConfig {
   events?: { repository: string; path: string; defaultDurationMinutes: number };
   packages?: { repository: string; path: string; excludeOwners: string[] };
   gitbook?: { spaceId: string; siteUrl: string | null };
+  algolia?: { appId: string; searchKey: string; index: string };
+  styles?: { githubTopic: string };
   escalation: {
     /** Null when no default is configured and the project has several repos. */
     defaultRepository: string | null;
@@ -559,6 +586,18 @@ export function normalize(raw: RawConfig): ForgecordConfig {
 
   if (raw.gitbook) {
     config.gitbook = { spaceId: raw.gitbook.space_id, siteUrl: raw.gitbook.site_url ?? null };
+  }
+
+  if (raw.algolia) {
+    config.algolia = {
+      appId: raw.algolia.app_id,
+      searchKey: raw.algolia.search_key,
+      index: raw.algolia.index,
+    };
+  }
+
+  if (raw.styles) {
+    config.styles = { githubTopic: raw.styles.github_topic };
   }
 
   return config;

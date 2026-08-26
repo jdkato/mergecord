@@ -25,6 +25,11 @@ export interface DocsResult {
   appUrl: string | null;
 }
 
+/** What /docs needs from a search backend; GitBook and Algolia both provide it. */
+export interface DocsSearch {
+  search(query: string, limit?: number): Promise<DocsResult[]>;
+}
+
 interface SearchResponse {
   count?: number;
   items?: {

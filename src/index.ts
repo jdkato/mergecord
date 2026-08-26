@@ -8,6 +8,7 @@ import { getRoleResolver, type BotContext } from "./discord/context.js";
 import { GitHubClient } from "./github/client.js";
 import { updateDashboard } from "./dashboard/service.js";
 import { syncEvents } from "./events/service.js";
+import { AlgoliaDocsClient } from "./algolia/client.js";
 import { GitBookClient } from "./gitbook/client.js";
 import { createHttpServer } from "./http/server.js";
 import { LinkingService } from "./identity/linking.js";
@@ -55,10 +56,14 @@ async function main(): Promise<void> {
     );
   }
 
+  // GitBook wins when both backends are configured: it searches the space
+  // directly, while DocSearch sees only what its crawler has indexed.
   const docs =
     config.gitbook && secrets.gitbookToken
       ? new GitBookClient({ token: secrets.gitbookToken, spaceId: config.gitbook.spaceId })
-      : null;
+      : config.algolia
+        ? new AlgoliaDocsClient(config.algolia)
+        : null;
 
   if (config.gitbook && !docs) {
     log.warn("A GitBook space is configured but GITBOOK_TOKEN is not set; /docs will be unavailable");

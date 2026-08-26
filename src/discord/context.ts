@@ -2,7 +2,7 @@ import type { Client, Guild, GuildMember, TextBasedChannel } from "discord.js";
 import { ChannelType } from "discord.js";
 
 import type { ForgecordConfig } from "../config/schema.js";
-import type { GitBookClient } from "../gitbook/client.js";
+import type { DocsSearch } from "../gitbook/client.js";
 import type { GitHubClient } from "../github/client.js";
 import type { LinkingService } from "../identity/linking.js";
 import type { OpenCollectiveClient } from "../opencollective/client.js";
@@ -18,7 +18,7 @@ export interface BotContext {
   /** Null when GitHub OAuth credentials are not configured. */
   linking: LinkingService | null;
   /** Null when documentation search is not configured. */
-  docs: GitBookClient | null;
+  docs: DocsSearch | null;
   client: Client;
 }
 

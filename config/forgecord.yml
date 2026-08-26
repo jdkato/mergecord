@@ -171,9 +171,23 @@ packages:
     - vale-cli
     - errata-ai
 
-# Enables /docs, which searches the project documentation from Discord.
-# Uncomment once GITBOOK_TOKEN and GITBOOK_SPACE_ID are set in the
-# environment — an empty reference is a startup error.
+# Enables /docs through the site's Algolia DocSearch index. These are the
+# same public search-only credentials vale.sh ships in its own JavaScript,
+# so nothing here is secret and no GitBook token is needed.
+algolia:
+  app_id: 2Y8OU39U1X
+  search_key: 0e82d6007f06d9f280629a37bb8a0892
+  index: docsearch_mock
+
+# Announces repositories newly tagged with the topic in the project feed —
+# discovery only, so maintainers can review them for the registry. Topics
+# are self-applied, so nothing here ever drives a role.
+styles:
+  github_topic: vale-linter-style
+
+# The GitBook API is the alternative /docs backend, and wins over Algolia
+# when both are configured. Uncomment once GITBOOK_TOKEN and
+# GITBOOK_SPACE_ID are set — an empty reference is a startup error.
 # gitbook:
 #   space_id: "${GITBOOK_SPACE_ID}"
 #

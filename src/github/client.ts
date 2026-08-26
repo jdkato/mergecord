@@ -17,6 +17,13 @@ export interface ReleaseSummary {
   author: { login: string; avatarUrl: string } | null;
 }
 
+export interface TopicRepository {
+  fullName: string;
+  description: string | null;
+  url: string;
+  stars: number;
+}
+
 export interface IssueSummary {
   repository: string;
   number: number;
@@ -128,6 +135,21 @@ export class GitHubClient {
   async getViewerLogin(): Promise<string> {
     const { data } = await this.rest.users.getAuthenticated();
     return data.login;
+  }
+
+  /** Every repository carrying a topic, for ecosystem discovery. */
+  async listTopicRepositories(topic: string): Promise<TopicRepository[]> {
+    const items = await this.rest.paginate(this.rest.search.repos, {
+      q: `topic:${topic}`,
+      per_page: 100,
+    });
+
+    return items.map((item) => ({
+      fullName: item.full_name,
+      description: item.description ?? null,
+      url: item.html_url,
+      stars: item.stargazers_count ?? 0,
+    }));
   }
 
   /** Most recent releases across every configured repository, newest first. */

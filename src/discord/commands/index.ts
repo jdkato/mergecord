@@ -34,7 +34,7 @@ export function buildCommands(ctx: BotContext): Command[] {
 
   // Only offered when the backing integration is configured, so a command
   // never appears merely to report that it is unavailable.
-  if (ctx.config.gitbook) commands.push(docsCommand);
+  if (ctx.config.gitbook || ctx.config.algolia) commands.push(docsCommand);
   if (ctx.config.packages) commands.push(packagesCommand);
 
   // Recognition commands are built from config so their role choices match the

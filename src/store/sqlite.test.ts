@@ -187,6 +187,14 @@ describe("scheduled events", () => {
   });
 });
 
+describe("style discovery", () => {
+  it("reports a topic repository as new exactly once", async () => {
+    assert.equal(await store.markStyleRepoSeen("acme/vale-style"), true);
+    assert.equal(await store.markStyleRepoSeen("acme/vale-style"), false);
+    assert.equal(await store.markStyleRepoSeen("other/style"), true);
+  });
+});
+
 describe("known packages", () => {
   const pkg = (name: string, owner: string | null = "alice") => ({
     name,

@@ -1,5 +1,6 @@
 import { getProfile, syncContributions } from "../contributors/service.js";
 import { packageCountFor, syncPackages } from "../packages/service.js";
+import { sweepStyleRepos } from "../styles/service.js";
 import { loadSupporters, syncSponsors, type SupporterStatus } from "../sponsors/service.js";
 import { applyRoles, decideRoles, RoleResolver, type AppliedRoles } from "../discord/roles.js";
 import { fetchMember, getRoleResolver, type BotContext } from "../discord/context.js";
@@ -91,6 +92,17 @@ export async function reconcileAll(ctx: BotContext): Promise<ReconcileSummary> {
     } catch (error) {
       // A registry that cannot be read must not stall role reconciliation.
       log.error("Could not sync the package registry", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  if (ctx.config.styles) {
+    try {
+      await sweepStyleRepos(ctx);
+    } catch (error) {
+      // Discovery is a bonus; a failed sweep must not stall reconciliation.
+      log.error("Could not sweep the style topic", {
         error: error instanceof Error ? error.message : String(error),
       });
     }

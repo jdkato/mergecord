@@ -452,6 +452,15 @@ export class SqliteStore implements Store {
     return row.count;
   }
 
+  /* Style discovery -------------------------------------------------------- */
+
+  async markStyleRepoSeen(fullName: string): Promise<boolean> {
+    const result = this.db
+      .prepare("INSERT OR IGNORE INTO known_style_repos (full_name, first_seen_at) VALUES (?, ?)")
+      .run(fullName, toEpoch(new Date()));
+    return result.changes === 1;
+  }
+
   /* Events ---------------------------------------------------------------- */
 
   async recordScheduledEvent(key: string, discordEventId: string, startsAt: Date): Promise<void> {

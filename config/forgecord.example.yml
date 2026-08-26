@@ -209,6 +209,21 @@ packages:
     - vale-cli
     - errata-ai
 
+# Optional. Enables /docs through an Algolia DocSearch index — the public
+# search-only credentials a DocSearch-equipped site ships in its own
+# JavaScript. Needs no token. When both this and `gitbook` are configured,
+# GitBook wins.
+algolia:
+  app_id: 2Y8OU39U1X
+  search_key: 0e82d6007f06d9f280629a37bb8a0892
+  index: docsearch_mock
+
+# Optional. Announces repositories newly tagged with a GitHub topic in the
+# project feed, as candidates for the curated package registry. Discovery
+# only: topics are self-applied, so being tagged never drives a role.
+styles:
+  github_topic: vale-linter-style
+
 # Optional. Enables /docs, which searches the project documentation from
 # Discord. Requires GITBOOK_TOKEN. Remove this block to drop the command.
 gitbook:

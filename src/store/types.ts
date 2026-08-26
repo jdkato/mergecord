@@ -128,6 +128,13 @@ export interface Store {
   /** Packages published under a GitHub owner, matched case-insensitively. */
   countPackagesByOwner(owner: string): Promise<number>;
 
+  /* Style discovery -------------------------------------------------------- */
+  /**
+   * Records a topic-tagged repository and reports whether this call first saw
+   * it, so a newly tagged style is announced exactly once.
+   */
+  markStyleRepoSeen(fullName: string): Promise<boolean>;
+
   /* Events ---------------------------------------------------------------- */
   recordScheduledEvent(key: string, discordEventId: string, startsAt: Date): Promise<void>;
   getScheduledEvent(key: string): Promise<{ discordEventId: string; startsAt: Date } | null>;
