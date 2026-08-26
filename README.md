@@ -189,6 +189,21 @@ There are three kinds of criteria:
 Roles are independent rather than hierarchical, so someone can be a
 `Contributor` and a `Sponsor` at once.
 
+Each role can also carry `color` and `hoist`:
+
+```yaml
+  contributor:
+    name: Contributor
+    color: "#57F287"
+    hoist: true
+```
+
+`hoist` gives holders their own section in the member list. It matters more
+than it sounds: a grey, unhoisted role is recognition nobody can see, which
+defeats the point. Leave either field out and Forgecord never changes it, so a
+role somebody styled by hand stays as they left it. `/setup create:true`
+applies both, to new roles and existing ones alike.
+
 ### Knowledge roles
 
 A contribution role can be scoped to particular repositories, which turns it

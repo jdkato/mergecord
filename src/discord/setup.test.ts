@@ -90,6 +90,13 @@ describe("isReady", () => {
     state,
   });
 
+  const role = (state: "managed" | "missing" | "above-bot", drift: ("color" | "hoist")[] = []) => ({
+    key: "c",
+    name: "Contributor",
+    state,
+    drift,
+  });
+
   it("is ready when nothing is configured", () => {
     assert.equal(isReady(report()), true);
   });
@@ -100,17 +107,17 @@ describe("isReady", () => {
   });
 
   it("is not ready with a missing role", () => {
-    assert.equal(
-      isReady(report({ roles: [{ key: "c", name: "Contributor", state: "missing" }] })),
-      false,
-    );
+    assert.equal(isReady(report({ roles: [role("missing")] })), false);
   });
 
   it("is not ready with a role above the bot, which it cannot fix itself", () => {
-    assert.equal(
-      isReady(report({ roles: [{ key: "c", name: "Contributor", state: "above-bot" }] })),
-      false,
-    );
+    assert.equal(isReady(report({ roles: [role("above-bot")] })), false);
+  });
+
+  it("is not ready when a role's styling differs from the config", () => {
+    assert.equal(isReady(report({ roles: [role("managed", ["color"])] })), false);
+    assert.equal(isReady(report({ roles: [role("managed", ["hoist"])] })), false);
+    assert.equal(isReady(report({ roles: [role("managed")] })), true);
   });
 
   it("is not ready with a missing permission", () => {

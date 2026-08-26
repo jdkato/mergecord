@@ -147,6 +147,24 @@ Run /setup create:true and I will create what is missing.
 Roles are created with no permissions at the bottom of the list, which also
 puts them below the bot's own role so it can actually assign them.
 
+> **Make the role visible.** A grey, unhoisted role is recognition nobody can
+> see. Add `color` and `hoist` and `/setup create:true` applies both:
+>
+> ```yaml
+> roles:
+>   contributor:
+>     name: Contributor
+>     color: "#57F287"
+>     hoist: true
+>     github:
+>       merged_pr: true
+> ```
+>
+> `hoist: true` gives holders their own section in the member list — which is
+> what actually makes a role noticeable. Leave either out and Forgecord never
+> touches it, so nothing you arranged by hand gets overwritten. `/setup` marks
+> a role with 🎨 when its styling differs from your config.
+
 > If you would rather create them by hand, do — then **drag Forgecord's role
 > above `Contributor`** in Server Settings → Roles. Discord refuses to assign
 > any role above the bot's own, and that is the single most common reason roles

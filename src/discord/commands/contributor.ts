@@ -92,22 +92,34 @@ export const helpCommand: Command = {
   },
 
   async execute(interaction: ChatInputCommandInteraction, ctx: BotContext) {
+    const repositories = ctx.config.github.repositories.length;
+
+    // Ordered by what a member is most likely to want, not alphabetically.
+    // Admin commands are deliberately absent; this is the member's view.
     const lines = [
-      `**${ctx.config.project.name}** — community commands`,
+      `**${ctx.config.project.name} on Discord**`,
       "",
-      "`/link github` — connect your GitHub account for contributor and sponsor roles",
-      "`/unlink github` — disconnect it again",
-      "`/contribute` — find somewhere to start",
-      "`/contributor [user]` — contribution profile across every project repository",
-      "`/project` — current project status",
-      "`/releases` — recent releases across all repositories",
-      "`/issues [label]` — open issues, optionally filtered (try `good first issue`)",
-      "`/sponsors` — who is supporting the project",
-      ...(ctx.config.gitbook ? ["`/docs [query]` — search the project documentation"] : []),
+      "I connect this server to the project on GitHub — so contributions and sponsorship are " +
+        "recognized here automatically, and you can look things up without leaving Discord.",
+      "",
+      "__Start here__",
+      "`/link github` — connect your GitHub account. Contributions and sponsorship then earn " +
+        "roles on their own. Only asks for `read:user`; never stores a token or your email.",
+      "`/contribute` — find somewhere to start, based on what you have already done",
+      "",
+      "__Look things up__",
+      "`/project` — open issues, pull requests, contributors, sponsors",
+      "`/releases [repository]` — what shipped recently",
+      "`/issues [label]` — what is open, filterable (try `good first issue`)",
+      ...(ctx.config.gitbook ? ["`/docs [query]` — search the documentation"] : []),
       ...(ctx.config.packages ? ["`/packages [tag]` — browse the package registry"] : []),
       "",
-      `Tracking ${ctx.config.github.repositories.length} ` +
-        `${ctx.config.github.repositories.length === 1 ? "repository" : "repositories"} ` +
+      "__People__",
+      "`/contributor [user]` — a contribution profile across every project repository",
+      "`/sponsors` — who is supporting the project",
+      "`/unlink github` — disconnect your GitHub account again",
+      "",
+      `Tracking ${repositories} ${repositories === 1 ? "repository" : "repositories"} ` +
         `in \`${ctx.config.github.organization}\`.`,
     ];
 

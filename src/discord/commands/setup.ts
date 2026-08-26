@@ -55,13 +55,16 @@ export const setupCommand: ChatCommand = {
         );
       }
 
-      const created = await provision(guild, report);
+      const created = await provision(guild, report, ctx.config.roles);
 
       if (created.createdChannels.length > 0) {
         lines.push(`Created channels: ${created.createdChannels.map((n) => `#${n}`).join(", ")}`);
       }
       if (created.createdRoles.length > 0) {
         lines.push(`Created roles: ${created.createdRoles.join(", ")}`);
+      }
+      if (created.restyledRoles.length > 0) {
+        lines.push(`Updated colour or visibility: ${created.restyledRoles.join(", ")}`);
       }
       for (const failure of created.failed) {
         lines.push(`Could not create **${failure.name}** — ${failure.reason}`);
@@ -104,9 +107,16 @@ function render(report: SetupReport, ctx: BotContext): string[] {
     lines.push("_None configured. No roles will be managed._");
   } else {
     for (const role of report.roles) {
-      if (role.state === "managed") lines.push(`✅ ${role.name}`);
-      else if (role.state === "missing") lines.push(`❌ ${role.name} — does not exist`);
-      else lines.push(`⚠️ ${role.name} — sits above my own role, so I cannot assign it`);
+      if (role.state === "missing") {
+        lines.push(`❌ ${role.name} — does not exist`);
+      } else if (role.state === "above-bot") {
+        lines.push(`⚠️ ${role.name} — sits above my own role, so I cannot assign it`);
+      } else if (role.drift.length > 0) {
+        const wanted = role.drift.map((d) => (d === "color" ? "colour" : "member-list visibility"));
+        lines.push(`🎨 ${role.name} — ${wanted.join(" and ")} differs from your config`);
+      } else {
+        lines.push(`✅ ${role.name}`);
+      }
     }
   }
 
@@ -124,9 +134,16 @@ function render(report: SetupReport, ctx: BotContext): string[] {
   const missing =
     report.channels.some((c) => c.state === "missing") ||
     report.roles.some((r) => r.state === "missing");
+  const drifted = report.roles.some((r) => r.state === "managed" && r.drift.length > 0);
 
-  if (missing) {
-    lines.push("Run `/setup create:true` and I will create what is missing.");
+  if (missing || drifted) {
+    lines.push(
+      missing && drifted
+        ? "Run `/setup create:true` — I will create what is missing and apply the styling above."
+        : missing
+          ? "Run `/setup create:true` and I will create what is missing."
+          : "Run `/setup create:true` to apply the colour and visibility your config asks for.",
+    );
   }
   if (report.roles.some((r) => r.state === "above-bot")) {
     lines.push(
