@@ -188,7 +188,9 @@ export function contributorEmbed(config: ForgecordConfig, options: ContributorVi
     });
   }
 
-  if (options.profile && options.nextMilestone) {
+  // Encouragement needs something to build on: "1 more to reach 1" for
+  // someone yet to contribute is a countdown to the starting line.
+  if (options.profile && options.nextMilestone && options.profile.totalContributions > 0) {
     const remaining = options.nextMilestone - options.profile.totalContributions;
     fields.push({
       name: "Next milestone",
@@ -201,7 +203,9 @@ export function contributorEmbed(config: ForgecordConfig, options: ContributorVi
   // apart from what they have contributed to this project.
   if (options.profile && options.profile.externalRepositories.length > 0) {
     const lines = options.profile.externalRepositories.map(
-      (repo) => `[\`${repo.repository}\`](https://github.com/${repo.repository}) — ${repo.mergedPrCount}`,
+      (repo) =>
+        `[\`${repo.repository}\`](https://github.com/${repo.repository}) — ` +
+        `${repo.mergedPrCount} merged PR${repo.mergedPrCount === 1 ? "" : "s"}`,
     );
     fields.push({
       name: "Also works on",
