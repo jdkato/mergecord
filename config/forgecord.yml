@@ -101,6 +101,14 @@ roles:
       repositories:
         - ChrisChinchilla/vale-vscode
 
+  # The person whose work the rest of this file cannot measure. Manual, like
+  # every statement of standing rather than count.
+  creator:
+    name: Creator
+    color: "#E67E22"
+    hoist: true
+    manual: true
+
   # Maintainer-assigned only. Reconciliation never adds or removes these on
   # its own; use /recognize and /unrecognize.
   maintainer:
