@@ -120,11 +120,6 @@ roles:
     packages: true
     minimum_packages: 1
 
-  community_helper:
-    name: Community Helper
-    color: "#ED4245"
-    manual: true
-
   # Major backers — $1000+ in total support through any provider. Totals
   # across one-time gifts have no automatic criterion, so this is granted by
   # hand; it also opens the priority support channel, alongside the Pro and
