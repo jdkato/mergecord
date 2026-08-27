@@ -95,10 +95,10 @@ roles:
       merged_pr: true
       minimum_merged_prs: 1
 
-  # Active recurring sponsorship through either provider. Revoked
-  # automatically when the sponsorship lapses.
-  sponsor:
-    name: Sponsor
+  # Active recurring support through either platform. Revoked automatically
+  # when the support lapses.
+  supporter:
+    name: Supporter
     color: "#EB459E"
     hoist: true
     github_sponsors: true
@@ -124,8 +124,13 @@ roles:
   # across one-time gifts have no automatic criterion, so this is granted by
   # hand; it also opens the priority support channel, alongside the Pro and
   # Team roles Polar manages itself.
+  #
+  # The key stays `partner` even though the role is now called Sponsor:
+  # manual grants are recorded against the key, so renaming it would orphan
+  # every existing grant — and reusing `sponsor` would silently adopt any
+  # grant recorded against the role that name used to mean.
   partner:
-    name: Partner
+    name: Sponsor
     color: "#FEE75C"
     hoist: true
     manual: true
