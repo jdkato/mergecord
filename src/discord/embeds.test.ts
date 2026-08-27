@@ -169,7 +169,11 @@ ${extra}
 
   it("says so plainly when nobody is sponsoring yet", () => {
     const embed = sponsorsEmbed(config(), summarizeSponsors([])).toJSON();
-    assert.equal(embed.description, "Vale has no recurring sponsors yet.");
+    assert.equal(
+      embed.description,
+      "Vale has no recurring sponsors yet.\n\n" +
+        "Support Vale: [GitHub Sponsors](https://github.com/sponsors/vale-cli)",
+    );
     assert.equal(embed.fields, undefined);
   });
 });

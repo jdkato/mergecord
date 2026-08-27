@@ -600,6 +600,17 @@ export function issuesEmbed(
  * not match the names beneath it. Everyone nameable is named here, and
  * whoever cannot be named is accounted for as a number.
  */
+
+/** The two ways to give, named equally: neither platform is the preferred one. */
+function supportLinks(config: MergecordConfig): string {
+  const links = [
+    `[GitHub Sponsors](https://github.com/sponsors/${config.github.sponsorsAccount})`,
+    config.openCollective ? `[Open Collective](https://opencollective.com/${config.openCollective.slug})` : null,
+  ].filter((link): link is string => link !== null);
+
+  return `Support ${config.project.name}: ${links.join(" · ")}`;
+}
+
 export function sponsorsEmbed(
   config: MergecordConfig,
   summary: SponsorSummary,
@@ -614,11 +625,13 @@ export function sponsorsEmbed(
   // summary of it, so it links there rather than trying to replace it.
   if (config.sponsors.pageUrl) embed.setURL(config.sponsors.pageUrl);
 
-  if (summary.total === 0) {
-    return embed.setDescription(`${config.project.name} has no recurring sponsors yet.`);
+  if (summary.total === 0 && spotlight.length === 0) {
+    return embed.setDescription(
+      `${config.project.name} has no recurring sponsors yet.\n\n${supportLinks(config)}`,
+    );
   }
 
-  embed.setDescription(sponsorsDescription(config, summary));
+  embed.setDescription(`${sponsorsDescription(config, summary)}\n\n${supportLinks(config)}`);
 
   if (spotlight.length > 0) {
     embed.addFields({

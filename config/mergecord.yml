@@ -61,13 +61,20 @@ opencollective:
 sponsors:
   page_url: https://vale.sh/sponsor
 
-  # Sponsor spotlights, keyed by GitHub login or Open Collective slug. A key
-  # matching nobody currently sponsoring is simply not rendered, so verify the
-  # handle on the sponsor's profile rather than guessing it from their name.
-  # spotlight:
-  #   notes:
-  #     mintlify: Ships Vale as a built-in CI check
-  #     promptless: Runs Vale on every doc its agents write
+  # Sponsor spotlights, keyed by GitHub login or Open Collective slug — the
+  # same two featured on vale.sh/sponsor. A note carrying its own name and
+  # url stands on its own even when the sponsor has no active subscription:
+  # both of these were large one-time gifts.
+  spotlight:
+    notes:
+      mintlifydocs:
+        note: Ships Vale as a built-in CI check
+        name: Mintlify
+        url: https://vale.sh/sponsors/mintlify
+      promptless:
+        note: Runs Vale on every doc its agents write
+        name: Promptless
+        url: https://vale.sh/sponsors/promptless
 
 discord:
   guild_id: "${DISCORD_GUILD_ID}"
