@@ -4,7 +4,14 @@ import { describe, it } from "node:test";
 import { parseConfig } from "../config/load.js";
 import { selectSpotlight, summarizeSponsors } from "../sponsors/service.js";
 import type { SponsorshipRecord } from "../store/types.js";
-import { linkifyReleaseNotes, parseWelcome, releaseTitle, sponsorsEmbed } from "./embeds.js";
+import {
+  linkifyReleaseNotes,
+  parseWelcome,
+  releaseTitle,
+  sponsorsEmbed,
+  waveLabel,
+  welcomeView,
+} from "./embeds.js";
 
 describe("releaseTitle", () => {
   it("appends the name only when it says something the tag does not", () => {
@@ -48,9 +55,25 @@ describe("parseWelcome", () => {
   it("finds the newcomer and the wavers", () => {
     const texts = [
       "Welcome, <@123>! This server is where Vale gets built and talked about.",
-      "-# 👋 <@456> <@789>",
+      "-# 👋 [ava](https://discord.com/users/456), [Bo](https://discord.com/users/789)",
     ];
-    assert.deepEqual(parseWelcome(texts), { mention: "<@123>", wavers: ["<@456>", "<@789>"] });
+
+    assert.deepEqual(parseWelcome(texts), {
+      mention: "<@123>",
+      wavers: [
+        { id: "456", name: "ava" },
+        { id: "789", name: "Bo" },
+      ],
+    });
+  });
+
+  it("still reads a card written before waves were links", () => {
+    const texts = ["Welcome, <@123>! Hi.", "-# 👋 <@456> <@789>"];
+
+    assert.deepEqual(parseWelcome(texts).wavers, [
+      { id: "456", name: null },
+      { id: "789", name: null },
+    ]);
   });
 
   it("handles a card nobody has waved on yet", () => {
@@ -59,6 +82,63 @@ describe("parseWelcome", () => {
 
   it("returns null for a message that is not a welcome", () => {
     assert.deepEqual(parseWelcome(["## 📦 New package"]), { mention: null, wavers: [] });
+  });
+});
+
+describe("the welcome card", () => {
+  const config = parseConfig(`
+project:
+  name: Vale
+github:
+  organization: vale-cli
+  repositories:
+    - vale
+discord:
+  guild_id: "1"
+`);
+
+  /** The text of every text display on a card, as a click would read them. */
+  const texts = (view: ReturnType<typeof welcomeView>): string[] =>
+    JSON.parse(JSON.stringify(view.toJSON()))
+      .components.filter((child: { type: number }) => child.type === 10)
+      .map((child: { content: string }) => child.content);
+
+  it("names a waver without mentioning them", () => {
+    const [, waveLine] = texts(welcomeView(config, "<@123>", [{ id: "456", name: "ava" }]));
+
+    // A mention here would flag the card as a ping for everyone who waved.
+    assert.equal(waveLine, "-# 👋 [ava](https://discord.com/users/456)");
+    assert.doesNotMatch(waveLine ?? "", /<@456>/);
+  });
+
+  it("survives a round trip, so the next click sees the same wavers", () => {
+    const wavers = [
+      { id: "456", name: "ava" },
+      { id: "789", name: "Bo" },
+    ];
+
+    assert.deepEqual(parseWelcome(texts(welcomeView(config, "<@123>", wavers))).wavers, wavers);
+  });
+
+  it("still greets the newcomer by mention, which is the one ping worth sending", () => {
+    const [greeting] = texts(welcomeView(config, "<@123>", []));
+    assert.match(greeting ?? "", /^Welcome, <@123> —/);
+  });
+
+  it("drops the wave line once the last wave is taken back", () => {
+    assert.equal(texts(welcomeView(config, "<@123>", [])).length, 1);
+  });
+});
+
+describe("waveLabel", () => {
+  it("strips what would break the link carrying it", () => {
+    assert.equal(waveLabel("[ava]"), "ava");
+    assert.equal(waveLabel("a\\b"), "ab");
+    assert.equal(waveLabel("  spaced   out\n "), "spaced out");
+  });
+
+  it("falls back rather than rendering an empty link", () => {
+    assert.equal(waveLabel("[]"), "Someone");
   });
 });
 

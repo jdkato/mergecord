@@ -421,12 +421,43 @@ export function onboardingEmbed(
 /** The waves line is parsed back out of the message on every click. */
 export const WAVE_PREFIX = "-# 👋 ";
 
+const PROFILE_URL = "https://discord.com/users/";
+
+/** Someone who waved: an ID to recognize them by, a name to show. */
+export interface Waver {
+  id: string;
+  /**
+   * Null for a waver read back off a card written before waves were links,
+   * where the mention is all there is to go on.
+   */
+  name: string | null;
+}
+
+/**
+ * A waver, written as a link to their profile rather than as a mention.
+ *
+ * A mention would make everyone who waves a mentioned user on the message, so
+ * their client paints the card with the "you were mentioned" highlight and
+ * files it under recent mentions — a ping, for saying hello. A profile link
+ * reads the same, notifies nobody, and still carries the ID the next click
+ * needs to tell who has already waved.
+ */
+function waveLink(waver: Waver): string {
+  return waver.name === null ? `<@${waver.id}>` : `[${waver.name}](${PROFILE_URL}${waver.id})`;
+}
+
+/** Keeps a display name from breaking the link that carries it. */
+export function waveLabel(name: string): string {
+  const cleaned = name.replace(/[[\]\\]/g, "").replace(/\s+/g, " ").trim();
+  return cleaned === "" ? "Someone" : truncate(cleaned, 80);
+}
+
 /**
  * The welcome card: greeting, a wave button, and — once anyone has used it —
  * a line naming everyone who waved, edited in place so a popular arrival
  * never turns into a pile of messages.
  */
-export function welcomeView(config: MergecordConfig, mention: string, wavers: string[]): ContainerBuilder {
+export function welcomeView(config: MergecordConfig, mention: string, wavers: Waver[]): ContainerBuilder {
   const container = new ContainerBuilder().setAccentColor(COLORS.contributor);
 
   container.addTextDisplayComponents(
@@ -437,7 +468,9 @@ export function welcomeView(config: MergecordConfig, mention: string, wavers: st
   );
 
   if (wavers.length > 0) {
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(`${WAVE_PREFIX}${wavers.join(" ")}`));
+    container.addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`${WAVE_PREFIX}${wavers.map(waveLink).join(", ")}`),
+    );
   }
 
   container.addActionRowComponents(
@@ -449,16 +482,29 @@ export function welcomeView(config: MergecordConfig, mention: string, wavers: st
   return container;
 }
 
+/** A waver written either way: as a profile link, or as an older mention. */
+const WAVER = /\[([^\]]+)\]\(https:\/\/discord\.com\/users\/(\d+)\)|<@!?(\d+)>/g;
+
 /**
  * Reads the newcomer and the wavers back out of a welcome card's text, so a
  * click needs no storage: the message is the state.
+ *
+ * Cards posted before waves became links carry plain mentions, and those are
+ * still read — a click on an old card must not silently drop whoever already
+ * waved on it.
  */
-export function parseWelcome(texts: string[]): { mention: string | null; wavers: string[] } {
+export function parseWelcome(texts: string[]): { mention: string | null; wavers: Waver[] } {
   const greeting = texts.find((text) => text.startsWith("Welcome, "));
   const mention = greeting ? (/<@!?\d+>/.exec(greeting)?.[0] ?? null) : null;
 
   const waveLine = texts.find((text) => text.startsWith(WAVE_PREFIX));
-  const wavers = waveLine ? (waveLine.slice(WAVE_PREFIX.length).match(/<@!?\d+>/g) ?? []) : [];
+  const wavers: Waver[] = [];
+
+  for (const match of waveLine?.slice(WAVE_PREFIX.length).matchAll(WAVER) ?? []) {
+    const [, name, linked, mentioned] = match;
+    if (linked) wavers.push({ id: linked, name: name ?? null });
+    else if (mentioned) wavers.push({ id: mentioned, name: null });
+  }
 
   return { mention, wavers };
 }

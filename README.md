@@ -360,6 +360,18 @@ set, greetings are limited to genuinely recent joins — Discord replays member
 events on reconnect, and without that check it would welcome people who joined
 months ago.
 
+The greeting carries a **wave** button, in the spirit of Discord's own "wave to
+say hi": a click adds you to a line on the card itself, and clicking again
+takes it back. The card is edited in place, so a popular arrival stays one
+message rather than a pile of them, and it is also the only state — the list of
+wavers is read back off the card on each click, so nothing is stored.
+
+Wavers are written as links to their profiles rather than as mentions. A
+mention would make everyone who waved a mentioned user on that message, so
+their client would paint the card with the "you were mentioned" highlight and
+file it under recent mentions — a ping, for saying hello. The newcomer is still
+greeted by mention, which is the one notification the card is meant to send.
+
 ## Promoting a showcase post
 
 Right-click a message → **Apps → Add to Showcase**. A modal opens prefilled
