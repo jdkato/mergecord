@@ -46,9 +46,10 @@ github:
     - readability
     - write-good
 
-  # Repositories outside the organization, tracked so that work on the wider
-  # ecosystem can earn a knowledge role. Contributions here never count
-  # towards project contribution totals or the Contributor role.
+  # Repositories outside the organization. Contributions here never count
+  # towards project contribution totals or the Contributor role; they appear
+  # on a /contributor profile as where somebody also works, and releases from
+  # them reach the feed.
   # Flagship ecosystem tools. Styles are deliberately not listed here: the
   # package registry already recognizes their authors, and singling one style
   # out of the many on the vale-linter-style topic privileges it.
@@ -102,34 +103,6 @@ roles:
     hoist: true
     github_sponsors: true
     open_collective: true
-
-  # Scoped to one repository, so it marks where somebody has worked rather
-  # than recognizing them for contributing generally. Deliberately not
-  # hoisted: area roles with their own member-list sections turn the sidebar
-  # into a directory nobody reads.
-  language_server:
-    name: Language Server
-    color: "#1ABC9C"
-    github:
-      merged_pr: true
-      repositories:
-        - vale-ls
-
-  ecosystem:
-    name: Ecosystem
-    color: "#3498DB"
-    github:
-      merged_pr: true
-      repositories:
-        - ChrisChinchilla/vale-vscode
-
-  # The person whose work the rest of this file cannot measure. Manual, like
-  # every statement of standing rather than count.
-  creator:
-    name: Creator
-    color: "#E67E22"
-    hoist: true
-    manual: true
 
   # Maintainer-assigned only. Reconciliation never adds or removes these on
   # its own; use /recognize and /unrecognize.
