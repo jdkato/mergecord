@@ -1,4 +1,4 @@
-import type { MergecordConfig, RoleCriterion, SponsorProvider } from "../config/schema.js";
+import type { MergecordConfig, RoleCriterion, SponsorProvider, SpotlightNote } from "../config/schema.js";
 import { fetchGitHubSponsors } from "../github/sponsors.js";
 import type { GitHubClient } from "../github/client.js";
 import type { OpenCollectiveClient } from "../opencollective/client.js";
@@ -320,7 +320,25 @@ export function selectSpotlight(
       sponsor.monthlyAmountCents >= spotlight.minimumMonthlyCents;
 
     if (note === null && !meetsThreshold) continue;
-    entries.push({ sponsor, note });
+    entries.push({ sponsor, note: note?.note ?? null });
+  }
+
+  // A note matching nobody active still renders: the spotlight is editorial,
+  // and the support it credits — a large one-time gift, help that never
+  // touched either platform — is exactly what no sync can see.
+  for (const [key, note] of spotlight.notes) {
+    if (sponsors.some((sponsor) => matchesKey(sponsor, key))) continue;
+    entries.push({
+      sponsor: {
+        handles: [key],
+        displayName: note.name ?? key,
+        githubLogin: null,
+        url: note.url,
+        providers: [],
+        monthlyAmountCents: 0,
+      },
+      note: note.note,
+    });
   }
 
   return entries
@@ -331,7 +349,7 @@ export function selectSpotlight(
     .slice(0, spotlight.limit);
 }
 
-function findNote(notes: Map<string, string>, sponsor: PublicSponsor): string | null {
+function findNote(notes: Map<string, SpotlightNote>, sponsor: PublicSponsor): SpotlightNote | null {
   if (sponsor.githubLogin) {
     const note = notes.get(sponsor.githubLogin.toLowerCase());
     if (note) return note;
@@ -343,4 +361,9 @@ function findNote(notes: Map<string, string>, sponsor: PublicSponsor): string | 
   }
 
   return null;
+}
+
+function matchesKey(sponsor: PublicSponsor, key: string): boolean {
+  if (sponsor.githubLogin?.toLowerCase() === key) return true;
+  return sponsor.handles.includes(key);
 }

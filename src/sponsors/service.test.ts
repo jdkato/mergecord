@@ -297,3 +297,44 @@ describe("selectSpotlight", () => {
     assert.equal(entries.length, 2);
   });
 });
+
+describe("selectSpotlight: standalone notes", () => {
+  it("renders a note whose sponsor has no active subscription", () => {
+    const entries = selectSpotlight(
+      configWith(
+        "sponsors:\n  spotlight:\n    notes:\n" +
+          "      promptless:\n" +
+          "        note: Runs Vale on every doc its agents write\n" +
+          "        name: Promptless\n" +
+          "        url: https://vale.sh/sponsors/promptless",
+      ),
+      [],
+    );
+
+    assert.equal(entries.length, 1);
+    assert.equal(sponsorLabel(entries[0]!.sponsor), "Promptless");
+    assert.equal(entries[0]?.sponsor.url, "https://vale.sh/sponsors/promptless");
+    assert.equal(entries[0]?.note, "Runs Vale on every doc its agents write");
+  });
+
+  it("does not duplicate a note that matched an active sponsor", () => {
+    const sponsors = summarizeSponsors([
+      record({
+        provider: "open_collective",
+        providerAccountId: "oc-mintlify",
+        githubLogin: null,
+        handle: "mintlifydocs",
+        displayName: "Mintlify",
+        monthlyAmountCents: 2_000,
+      }),
+    ]).named;
+
+    const entries = selectSpotlight(
+      configWith("sponsors:\n  spotlight:\n    notes:\n      mintlifydocs: Ships Vale as a CI check"),
+      sponsors,
+    );
+
+    assert.equal(entries.length, 1);
+    assert.equal(sponsorLabel(entries[0]!.sponsor), "Mintlify");
+  });
+});

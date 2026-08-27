@@ -441,7 +441,11 @@ sponsors:
 
     assert.equal(config.sponsors.pageUrl, "https://vale.sh/sponsor");
     assert.equal(config.sponsors.spotlight?.minimumMonthlyCents, 100_000);
-    assert.equal(config.sponsors.spotlight?.notes.get("mintlify"), "Ships Vale as a built-in CI check");
+    assert.deepEqual(config.sponsors.spotlight?.notes.get("mintlify"), {
+      note: "Ships Vale as a built-in CI check",
+      name: null,
+      url: null,
+    });
     // A spotlight of unbounded length would overflow the embed field.
     assert.equal(config.sponsors.spotlight?.limit, 4);
   });

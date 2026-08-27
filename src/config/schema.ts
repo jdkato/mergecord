@@ -88,6 +88,13 @@ const roleDefinition = z.object({
   minimum_monthly: z.number().nonnegative().optional(),
 });
 
+/** A spotlight note, normalized: the prose plus optional identity of its own. */
+export interface SpotlightNote {
+  note: string;
+  name: string | null;
+  url: string | null;
+}
+
 export const configSchema = z.object({
   project: z.object({
     name: z.string().min(1),
@@ -147,7 +154,21 @@ export const configSchema = z.object({
            * spotlighted whatever they give, so support that arrives outside
            * these two platforms can still be credited.
            */
-          notes: z.record(z.string().min(1), z.string().min(1)).default({}),
+          notes: z
+            .record(
+              z.string().min(1),
+              z.union([
+                z.string().min(1),
+                z.object({
+                  note: z.string().min(1),
+                  /** Shown instead of the handle — "Mintlify", not "mintlifydocs". */
+                  name: z.string().min(1).optional(),
+                  /** Where the spotlight links, e.g. the project's own write-up. */
+                  url: z.string().url().optional(),
+                }),
+              ]),
+            )
+            .default({}),
         })
         .optional(),
     })
@@ -413,7 +434,7 @@ export interface MergecordConfig {
       minimumMonthlyCents: number | null;
       limit: number;
       /** Keyed by lowercased GitHub login or Open Collective slug. */
-      notes: Map<string, string>;
+      notes: Map<string, SpotlightNote>;
     } | null;
   };
 }
@@ -600,7 +621,9 @@ export function normalize(raw: RawConfig): MergecordConfig {
             notes: new Map(
               Object.entries(raw.sponsors.spotlight.notes).map(([handle, note]) => [
                 handle.toLowerCase(),
-                note,
+                typeof note === "string"
+                  ? { note, name: null, url: null }
+                  : { note: note.note, name: note.name ?? null, url: note.url ?? null },
               ]),
             ),
           }
