@@ -115,6 +115,35 @@ roles:
       repositories:
         - vale-ls
 
+  # The area unit is deliberately a group, not a repository: one badge for
+  # the docs site, one for every first-party style. Sixteen per-repo badges
+  # would be a directory; five area signals are a map.
+  docs:
+    name: Docs
+    color: "#1F8B4C"
+    github:
+      merged_pr: true
+      repositories:
+        - vale.sh
+
+  styles:
+    name: Styles
+    color: "#D35400"
+    github:
+      merged_pr: true
+      repositories:
+        - Google
+        - Microsoft
+        - Harper
+        - IBM
+        - MDX
+        - Hugo
+        - Joblint
+        - alex
+        - proselint
+        - readability
+        - write-good
+
   ecosystem:
     name: Ecosystem
     color: "#3498DB"
