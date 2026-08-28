@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, type ChatInputCommandInteraction } from "discord.js";
+import { MessageFlags, SlashCommandBuilder, type ChatInputCommandInteraction } from "discord.js";
 
 import { MAX_QUERY_LENGTH, publicUrl } from "../../gitbook/client.js";
 import type { BotContext } from "../context.js";
@@ -38,7 +38,8 @@ export const docsCommand: ChatCommand = {
       return;
     }
 
-    await interaction.deferReply();
+    // Private like every search reply; point people at the command instead.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     const query = interaction.options.getString("query", true);
     const siteUrl = ctx.config.gitbook?.siteUrl ?? null;

@@ -19,12 +19,6 @@ export const packagesCommand: ChatCommand = {
     return new SlashCommandBuilder()
       .setName("packages")
       .setDescription("Browse the project's package registry")
-      .addBooleanOption((option) =>
-        option
-          .setName("share")
-          .setDescription("Post the reply in the channel instead of just to you")
-          .setRequired(false),
-      )
       .addStringOption((option) =>
         option.setName("tag").setDescription("Only show packages with this tag").setRequired(false),
       )
@@ -38,10 +32,9 @@ export const packagesCommand: ChatCommand = {
       return;
     }
 
-    // Listings are for the person asking unless they chose to share; a wall
-    // of issues in the middle of a conversation helps nobody.
-    const share = interaction.options.getBoolean("share") ?? false;
-    await interaction.deferReply(share ? {} : { flags: MessageFlags.Ephemeral });
+    // Search replies are always private: the room-sized way to help someone
+    // is to hand them the command, not its output.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     const tag = interaction.options.getString("tag");
     const entries = await fetchRegistry(ctx.github, {
