@@ -1,5 +1,6 @@
 import { getProfile, syncContributions } from "../contributors/service.js";
 import { packageCountFor, syncPackages } from "../packages/service.js";
+import { postMonthlyRecap } from "../feed/recap.js";
 import { sweepStyleRepos } from "../styles/service.js";
 import { loadSupporters, syncSponsors, type SupporterStatus } from "../sponsors/service.js";
 import { applyRoles, decideRoles, RoleResolver, type AppliedRoles } from "../discord/roles.js";
@@ -95,6 +96,15 @@ export async function reconcileAll(ctx: BotContext): Promise<ReconcileSummary> {
         error: error instanceof Error ? error.message : String(error),
       });
     }
+  }
+
+  try {
+    await postMonthlyRecap(ctx);
+  } catch (error) {
+    // The recap is a bonus; a failed post must not stall reconciliation.
+    log.error("Could not post the monthly recap", {
+      error: error instanceof Error ? error.message : String(error),
+    });
   }
 
   if (ctx.config.styles) {

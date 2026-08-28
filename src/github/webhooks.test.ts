@@ -190,3 +190,42 @@ describe("isSponsorshipEnding", () => {
     assert.equal(isSponsorshipEnding("tier_changed"), false);
   });
 });
+
+describe("parseEvent: issues", () => {
+  const issue = { number: 7, title: "Broken", html_url: "https://github.com/x/y/issues/7", state_reason: "completed" };
+
+  it("reads a close with its reason", () => {
+    const event = parseEvent("issues", { action: "closed", issue, repository: { name: "vale" } });
+    assert.deepEqual(event, {
+      kind: "issue_closed",
+      repository: "vale",
+      number: 7,
+      title: "Broken",
+      htmlUrl: "https://github.com/x/y/issues/7",
+      stateReason: "completed",
+    });
+  });
+
+  it("reads a labeling", () => {
+    const event = parseEvent("issues", {
+      action: "labeled",
+      issue,
+      label: { name: "good first issue" },
+      repository: { name: "vale" },
+    });
+    assert.equal(event?.kind, "issue_labeled");
+    assert.equal((event as { label: string }).label, "good first issue");
+  });
+
+  it("ignores other actions, and pull requests wearing an issue hat", () => {
+    assert.equal(parseEvent("issues", { action: "opened", issue, repository: { name: "vale" } }), null);
+    assert.equal(
+      parseEvent("issues", {
+        action: "closed",
+        issue: { ...issue, pull_request: {} },
+        repository: { name: "vale" },
+      }),
+      null,
+    );
+  });
+});

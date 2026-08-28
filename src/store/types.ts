@@ -61,11 +61,22 @@ export interface ManualGrant {
 
 export interface EscalationRecord {
   discordMessageId: string;
+  /** Null on rows recorded before the channel was stored. */
+  channelId: string | null;
   repository: string;
   issueNumber: number;
   issueUrl: string;
   escalatedBy: string;
   escalatedAt: Date;
+}
+
+/** One month of activity, for the feed's recap. */
+export interface MonthlyRecap {
+  newContributors: string[];
+  mergedPullRequests: number;
+  releases: number;
+  packages: number;
+  newSponsors: number;
 }
 
 export interface OAuthState {
@@ -181,6 +192,14 @@ export interface Store {
   /* Escalation ----------------------------------------------------------- */
   recordEscalation(record: Omit<EscalationRecord, "escalatedAt">): Promise<void>;
   getEscalation(discordMessageId: string): Promise<EscalationRecord | null>;
+  /** The escalation that produced an issue, so its closure can report back. */
+  findEscalationByIssue(repository: string, issueNumber: number): Promise<EscalationRecord | null>;
+
+  /* Aggregates ------------------------------------------------------------ */
+  /** Combined active recurring support, in cents per month. */
+  sumActiveMonthlyCents(): Promise<number>;
+  /** Activity between two instants, for the monthly recap. */
+  monthlyRecap(start: Date, end: Date): Promise<MonthlyRecap>;
 
   /* Durable state -------------------------------------------------------- */
   getState(key: string): Promise<string | null>;

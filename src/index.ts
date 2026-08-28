@@ -3,7 +3,7 @@ import { Events } from "discord.js";
 import { loadSecrets } from "./config/env.js";
 import { loadConfig } from "./config/load.js";
 import { ConfigError } from "./config/schema.js";
-import { createClient, registerInteractionHandler, registerWelcomeHandler } from "./discord/client.js";
+import { createClient, registerFaqNudgeHandler, registerInteractionHandler, registerWelcomeHandler } from "./discord/client.js";
 import { getRoleResolver, type BotContext } from "./discord/context.js";
 import { GitHubClient } from "./github/client.js";
 import { updateDashboard } from "./dashboard/service.js";
@@ -16,6 +16,7 @@ import { reconcileAll } from "./jobs/reconcile.js";
 import { startScheduler } from "./jobs/scheduler.js";
 import { OpenCollectiveClient } from "./opencollective/client.js";
 import { pollReleases } from "./releases/service.js";
+import { sweepSupport } from "./support/service.js";
 import { SqliteStore } from "./store/sqlite.js";
 import { logger } from "./util/logger.js";
 
@@ -80,6 +81,7 @@ async function main(): Promise<void> {
 
   registerInteractionHandler(ctx);
   registerWelcomeHandler(ctx);
+  registerFaqNudgeHandler(ctx);
 
   client.once(Events.ClientReady, (ready) => {
     log.info("Connected to Discord", { user: ready.user.tag });
@@ -152,6 +154,16 @@ async function onReady(ctx: BotContext): Promise<void> {
       runOnStart: true,
       run: () => pollReleases(ctx),
     },
+    ...(ctx.config.support
+      ? [
+          {
+            name: "support",
+            intervalMs: ctx.config.schedule.supportMs,
+            runOnStart: true,
+            run: () => sweepSupport(ctx),
+          },
+        ]
+      : []),
     {
       name: "dashboard",
       intervalMs: ctx.config.schedule.dashboardMs,

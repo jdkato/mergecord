@@ -19,16 +19,18 @@ const STATE_KEY = "dashboard:message";
 
 /** Gathers the figures shown on the dashboard and by `/project`. */
 export async function gatherProjectStatus(ctx: BotContext): Promise<ProjectStatus> {
-  const [stats, releases, recentIssues, followers, contributors, sponsors, packages, styleRepos] = await Promise.all([
-    ctx.github.getRepositoryStats(),
-    ctx.github.listRecentReleases(1),
-    ctx.github.recentIssueResolution(90),
-    ctx.github.getFollowerCount(),
-    ctx.store.countContributors(),
-    ctx.store.countActiveSponsors(),
-    ctx.store.countPackages(),
-    ctx.store.countStyleRepos(),
-  ]);
+  const [stats, releases, recentIssues, followers, contributors, sponsors, packages, styleRepos, funding] =
+    await Promise.all([
+      ctx.github.getRepositoryStats(),
+      ctx.github.listRecentReleases(1),
+      ctx.github.recentIssueResolution(90),
+      ctx.github.getFollowerCount(),
+      ctx.store.countContributors(),
+      ctx.store.countActiveSponsors(),
+      ctx.store.countPackages(),
+      ctx.store.countStyleRepos(),
+      ctx.store.sumActiveMonthlyCents(),
+    ]);
 
   // One entry per repository, keeping the newest release for each.
   const latestPerRepo = new Map<string, ProjectStatus["latestReleases"][number]>();
@@ -51,6 +53,7 @@ export async function gatherProjectStatus(ctx: BotContext): Promise<ProjectStatu
     stars: stats.reduce((sum, repo) => sum + repo.stars, 0),
     recentIssues,
     followers,
+    fundingMonthlyCents: ctx.config.privacy.publicFundingTotal ? funding : null,
     contributors,
     sponsors,
     packages,

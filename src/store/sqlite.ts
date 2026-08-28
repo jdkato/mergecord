@@ -7,6 +7,7 @@ import type {
   EscalationRecord,
   IdentityLink,
   ManualGrant,
+  MonthlyRecap,
   OAuthState,
   SponsorshipRecord,
   Store,
@@ -55,6 +56,7 @@ interface ManualGrantRow {
 
 interface EscalationRow {
   discord_message_id: string;
+  channel_id: string | null;
   repository: string;
   issue_number: number;
   issue_url: string;
@@ -582,8 +584,8 @@ export class SqliteStore implements Store {
     this.db
       .prepare(
         `INSERT INTO escalated_messages
-           (discord_message_id, repository, issue_number, issue_url, escalated_by, escalated_at)
-         VALUES (@discordMessageId, @repository, @issueNumber, @issueUrl, @escalatedBy, @escalatedAt)
+           (discord_message_id, channel_id, repository, issue_number, issue_url, escalated_by, escalated_at)
+         VALUES (@discordMessageId, @channelId, @repository, @issueNumber, @issueUrl, @escalatedBy, @escalatedAt)
          ON CONFLICT (discord_message_id) DO NOTHING`,
       )
       .run({ ...record, escalatedAt: toEpoch(new Date()) });
@@ -597,6 +599,7 @@ export class SqliteStore implements Store {
     return row
       ? {
           discordMessageId: row.discord_message_id,
+          channelId: row.channel_id ?? null,
           repository: row.repository,
           issueNumber: row.issue_number,
           issueUrl: row.issue_url,
@@ -604,6 +607,63 @@ export class SqliteStore implements Store {
           escalatedAt: fromEpoch(row.escalated_at),
         }
       : null;
+  }
+
+  async findEscalationByIssue(repository: string, issueNumber: number): Promise<EscalationRecord | null> {
+    const row = this.db
+      .prepare("SELECT * FROM escalated_messages WHERE repository = ? AND issue_number = ?")
+      .get(repository, issueNumber) as EscalationRow | undefined;
+
+    return row
+      ? {
+          discordMessageId: row.discord_message_id,
+          channelId: row.channel_id ?? null,
+          repository: row.repository,
+          issueNumber: row.issue_number,
+          issueUrl: row.issue_url,
+          escalatedBy: row.escalated_by,
+          escalatedAt: fromEpoch(row.escalated_at),
+        }
+      : null;
+  }
+
+  /* Aggregates ------------------------------------------------------------ */
+
+  async sumActiveMonthlyCents(): Promise<number> {
+    const row = this.db
+      .prepare("SELECT COALESCE(SUM(monthly_amount_cents), 0) AS total FROM sponsorships WHERE active = 1")
+      .get() as { total: number };
+    return row.total;
+  }
+
+  async monthlyRecap(start: Date, end: Date): Promise<MonthlyRecap> {
+    const range = { start: toEpoch(start), end: toEpoch(end) };
+    const count = (sql: string) =>
+      (this.db.prepare(sql).get(range) as { n: number }).n;
+
+    const contributors = this.db
+      .prepare(
+        `SELECT DISTINCT github_login FROM contributions
+         WHERE first_contribution_at >= @start AND first_contribution_at < @end
+         ORDER BY github_login COLLATE NOCASE`,
+      )
+      .all(range) as { github_login: string }[];
+
+    return {
+      newContributors: contributors.map((row) => row.github_login),
+      mergedPullRequests: count(
+        "SELECT COUNT(*) AS n FROM recorded_pull_requests WHERE recorded_at >= @start AND recorded_at < @end",
+      ),
+      releases: count(
+        "SELECT COUNT(*) AS n FROM announced_releases WHERE announced_at >= @start AND announced_at < @end",
+      ),
+      packages: count(
+        "SELECT COUNT(*) AS n FROM known_packages WHERE first_seen_at >= @start AND first_seen_at < @end",
+      ),
+      newSponsors: count(
+        "SELECT COUNT(*) AS n FROM announced_sponsors WHERE announced_at >= @start AND announced_at < @end",
+      ),
+    };
   }
 
   /* Durable state -------------------------------------------------------- */

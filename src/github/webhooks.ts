@@ -58,7 +58,31 @@ export interface SponsorshipEvent {
   isPrivate: boolean;
 }
 
-export type WebhookEvent = ReleaseEvent | PullRequestMergedEvent | SponsorshipEvent;
+export interface IssueClosedEvent {
+  kind: "issue_closed";
+  repository: string;
+  number: number;
+  title: string;
+  htmlUrl: string;
+  /** "completed", "not_planned", or null on older payloads. */
+  stateReason: string | null;
+}
+
+export interface IssueLabeledEvent {
+  kind: "issue_labeled";
+  repository: string;
+  number: number;
+  title: string;
+  htmlUrl: string;
+  label: string;
+}
+
+export type WebhookEvent =
+  | ReleaseEvent
+  | PullRequestMergedEvent
+  | SponsorshipEvent
+  | IssueClosedEvent
+  | IssueLabeledEvent;
 
 /**
  * Narrows a delivery into an event the bot acts on, or null for the many
@@ -124,6 +148,39 @@ export function parseEvent(eventName: string, payload: unknown): WebhookEvent | 
         // Anything other than an explicit "public" is treated as private.
         isPrivate: String(sponsorship.privacy_level ?? "private").toLowerCase() !== "public",
       };
+    }
+
+    case "issues": {
+      const issue = body.issue;
+      const repository = body.repository?.name;
+      if (!issue || typeof repository !== "string") return null;
+      // The issues event also fires for pull requests on some paths; a PR
+      // masquerading as an issue carries a pull_request key.
+      if (issue.pull_request) return null;
+
+      if (body.action === "closed") {
+        return {
+          kind: "issue_closed",
+          repository,
+          number: Number(issue.number),
+          title: String(issue.title),
+          htmlUrl: String(issue.html_url),
+          stateReason: issue.state_reason ? String(issue.state_reason) : null,
+        };
+      }
+
+      if (body.action === "labeled" && body.label?.name) {
+        return {
+          kind: "issue_labeled",
+          repository,
+          number: Number(issue.number),
+          title: String(issue.title),
+          htmlUrl: String(issue.html_url),
+          label: String(body.label.name),
+        };
+      }
+
+      return null;
     }
 
     default:

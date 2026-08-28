@@ -3,6 +3,7 @@ import {
   Events,
   GatewayIntentBits,
   MessageFlags,
+  Partials,
   type GuildMember,
   type Interaction,
 } from "discord.js";
@@ -13,7 +14,7 @@ import { logger } from "../util/logger.js";
 import { buildButtonHandlers, buildCommands, buildModalHandlers } from "./commands/index.js";
 import type { ButtonHandler, Command, ModalHandler } from "./commands/types.js";
 import { resolveChannel, type BotContext } from "./context.js";
-import { v2Payload, welcomeView } from "./embeds.js";
+import { faqNudgeView, v2Payload, welcomeView } from "./embeds.js";
 
 const log = logger.child({ component: "discord" });
 
@@ -26,11 +27,62 @@ const log = logger.child({ component: "discord" });
  * by ID is a REST call and needs no intent at all, which is what the rest of
  * the bot does.
  */
-export function createClient(config: Pick<MergecordConfig, "onboarding">): Client {
+export function createClient(config: Pick<MergecordConfig, "onboarding" | "support" | "faq">): Client {
   const intents = [GatewayIntentBits.Guilds];
   if (config.onboarding.welcomeChannel) intents.push(GatewayIntentBits.GuildMembers);
 
+  // The FAQ nudge listens for ✅ reactions in the support channel. Reactions
+  // arrive for uncached messages as partials, so both are only requested when
+  // the feature is actually on.
+  if (config.support && config.faq) {
+    intents.push(GatewayIntentBits.GuildMessageReactions);
+    return new Client({ intents, partials: [Partials.Message, Partials.Reaction, Partials.User] });
+  }
+
   return new Client({ intents });
+}
+
+/**
+ * Nudges an endorsed answer toward the FAQ: when someone reacts ✅ to a
+ * message in the support channel, staff hear about it once. The nudge goes
+ * backstage, never into the support channel itself.
+ */
+export function registerFaqNudgeHandler(ctx: BotContext): void {
+  const settings = ctx.config.support;
+  if (!settings || !ctx.config.faq) return;
+
+  ctx.client.on(Events.MessageReactionAdd, async (reaction, user) => {
+    try {
+      if (user.bot) return;
+      const emoji = reaction.emoji.name;
+      if (emoji !== "✅" && emoji !== "☑️" && emoji !== "✔️") return;
+
+      const supportChannel = await resolveChannel(ctx, settings.channel);
+      if (!supportChannel || reaction.message.channelId !== supportChannel.id) return;
+
+      const message = reaction.message.partial ? await reaction.message.fetch() : reaction.message;
+      if (!message.author || message.author.bot) return;
+      // Endorsing your own answer is not a signal.
+      if (message.author.id === user.id) return;
+
+      const claimKey = `faq-nudge:${message.id}`;
+      if ((await ctx.store.getState(claimKey)) !== null) return;
+
+      const alertChannel = await resolveChannel(ctx, settings.alertChannel);
+      if (!alertChannel || !("send" in alertChannel) || typeof alertChannel.send !== "function") return;
+
+      const url = `https://discord.com/channels/${ctx.config.discord.guildId}/${message.channelId}/${message.id}`;
+      await alertChannel.send(v2Payload(faqNudgeView(ctx.config, { url, answeredBy: message.author.id })));
+      await ctx.store.setState(claimKey, new Date().toISOString());
+      log.info("Nudged an endorsed answer toward the FAQ", { message: message.id });
+    } catch (error) {
+      log.warn("Could not process a support reaction", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  });
+
+  log.info("Watching the support channel for endorsed answers", { channel: settings.channel });
 }
 
 export function registerInteractionHandler(ctx: BotContext): void {

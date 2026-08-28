@@ -15,6 +15,7 @@ import {
 import type { MergecordConfig } from "../config/schema.js";
 import type { ContributorProfile } from "../contributors/service.js";
 import type { IssueSummary, ReleaseSummary } from "../github/client.js";
+import type { MonthlyRecap } from "../store/types.js";
 import { sponsorLabel, type PublicSponsor, type SponsorSummary, type SpotlightEntry } from "../sponsors/service.js";
 
 /** Discord's hard limits; exceeding either is a 400 from the API. */
@@ -190,6 +191,100 @@ export function externalReleaseView(config: MergecordConfig, release: ReleaseSum
     .join(" · ");
 
   return announcementView(COLORS.info, lines.join("\n"), footer, release.author?.avatarUrl);
+}
+
+
+/**
+ * The close of the loop escalation opened: the issue a conversation became
+ * has been resolved, and the answer lands back where the question was asked.
+ */
+export function escalationClosedView(
+  config: MergecordConfig,
+  issue: { repository: string; number: number; title: string; htmlUrl: string; stateReason: string | null },
+): ContainerBuilder {
+  const outcome = issue.stateReason === "not_planned" ? "closed as not planned" : "resolved";
+  return announcementView(
+    COLORS.contributor,
+    `## ✅ Raised here, ${outcome}\n` +
+      `**[\`${issue.repository}\` #${issue.number} — ${truncate(issue.title, 160)}](${issue.htmlUrl})** ` +
+      "started as a conversation in this channel.",
+    config.project.name,
+  );
+}
+
+/** A newly labeled good first issue, framed as an invitation rather than news. */
+export function goodFirstIssueView(
+  config: MergecordConfig,
+  issue: { repository: string; number: number; title: string; htmlUrl: string },
+): ContainerBuilder {
+  return announcementView(
+    COLORS.info,
+    `## 🌱 A good place to start\n` +
+      `**[\`${issue.repository}\` #${issue.number} — ${truncate(issue.title, 160)}](${issue.htmlUrl})** ` +
+      "was just marked as a good first issue.\n" +
+      "New here? \`/contribute\` gets you set up.",
+    config.project.name,
+  );
+}
+
+
+/** A support question that has waited too long, surfaced to staff only. */
+export function supportAlertView(
+  config: MergecordConfig,
+  question: { url: string; askedBy: string; askedAt: Date },
+): ContainerBuilder {
+  return announcementView(
+    COLORS.sponsor,
+    `## ⏳ Waiting for an answer\n` +
+      `[A question](${question.url}) from <@${question.askedBy}> has been open since ` +
+      `${relativeTimestamp(question.askedAt)}.`,
+    config.project.name,
+  );
+}
+
+/** One post a month: the month's accumulated momentum, made visible. */
+export function monthlyRecapView(
+  config: MergecordConfig,
+  monthLabel: string,
+  recap: MonthlyRecap,
+): ContainerBuilder {
+  const lines = [`## 📖 ${config.project.name} in ${monthLabel}`];
+
+  if (recap.newContributors.length > 0) {
+    const names = recap.newContributors
+      .map((login) => `[@${login}](https://github.com/${login})`)
+      .join(", ");
+    lines.push(
+      `**${recap.newContributors.length}** first-time contributor${recap.newContributors.length === 1 ? "" : "s"}: ${truncate(names, 800)}`,
+    );
+  }
+
+  const counts = [
+    recap.mergedPullRequests > 0 ? `**${recap.mergedPullRequests}** pull requests merged` : null,
+    recap.releases > 0 ? `**${recap.releases}** releases` : null,
+    recap.packages > 0 ? `**${recap.packages}** new packages` : null,
+    recap.newSponsors > 0 ? `**${recap.newSponsors}** new sponsors` : null,
+  ].filter((part): part is string => part !== null);
+  if (counts.length > 0) lines.push(counts.join(" · "));
+
+  if (lines.length === 1) lines.push("A quiet month.");
+
+  return announcementView(COLORS.info, lines.join("\n"), config.project.name);
+}
+
+
+/** An answer the room endorsed, nudged toward the FAQ — staff-only. */
+export function faqNudgeView(
+  config: MergecordConfig,
+  answer: { url: string; answeredBy: string },
+): ContainerBuilder {
+  return announcementView(
+    COLORS.contributor,
+    `## 💡 FAQ material?\n` +
+      `[An answer](${answer.url}) by <@${answer.answeredBy}> just got a ✅ from the room. ` +
+      "If it would help the next person too, **Save to FAQ** it.",
+    config.project.name,
+  );
 }
 
 export function firstContributionView(
@@ -801,6 +896,8 @@ export interface ProjectStatus {
   sponsors: number;
   /** Followers of the sponsors account on GitHub. */
   followers: number;
+  /** Combined recurring monthly support, or null while the project keeps it private. */
+  fundingMonthlyCents: number | null;
   /** Curated registry entries. */
   packages: number;
   /** Repositories carrying the discovery topic. */
@@ -862,6 +959,9 @@ export function projectStatusView(config: MergecordConfig, options: ProjectStatu
     `Sponsors: **${options.sponsors}**`,
     `Followers: **${options.followers}**`,
   ];
+  if (options.fundingMonthlyCents !== null) {
+    community.push(`Funding: **$${Math.round(options.fundingMonthlyCents / 100)}/mo**`);
+  }
   container.addSeparatorComponents(new SeparatorBuilder());
   container.addSectionComponents(
     new SectionBuilder()

@@ -182,6 +182,13 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE sponsorships ADD COLUMN is_public    INTEGER NOT NULL DEFAULT 0;
   UPDATE sponsorships SET handle = github_login WHERE github_login IS NOT NULL;
   `,
+
+  // 11 — where an escalated message lives, so the loop can close: when the
+  // issue it became is resolved, the answer lands back in the conversation
+  // that raised it. Old rows stay null and are simply never replied to.
+  `
+  ALTER TABLE escalated_messages ADD COLUMN channel_id TEXT;
+  `,
 ];
 
 export function migrate(db: Database): number {

@@ -194,6 +194,7 @@ export const escalateModalHandler: ModalHandler = {
 
       await ctx.store.recordEscalation({
         discordMessageId: messageId,
+        channelId: interaction.channelId,
         repository,
         issueNumber: issue.number,
         issueUrl: issue.htmlUrl,

@@ -212,6 +212,22 @@ export const configSchema = z.object({
     })
     .prefault({}),
 
+  /**
+   * Support-channel housekeeping: questions that go unanswered too long are
+   * surfaced to the staff channel, and answers the room endorsed are nudged
+   * toward the FAQ. Members never see either; the machinery stays backstage.
+   */
+  support: z
+    .object({
+      /** The channel where support questions are asked. */
+      channel: z.string().min(1),
+      /** Where unanswered questions are surfaced — a staff channel. */
+      alert_channel: z.string().min(1),
+      /** How long a question may sit unanswered before staff hear about it. */
+      unanswered_after: durationString.default("4h"),
+    })
+    .optional(),
+
   showcase: z
     .object({
       /** Repository holding the adopters list, within `github.organization`. */
@@ -325,12 +341,15 @@ export const configSchema = z.object({
       significant_pr_labels: z.array(z.string().min(1)).default([]),
       /** Welcome new sponsors. Private sponsorships are never named. */
       announce_new_sponsors: z.boolean().default(true),
+      /** Post a one-message recap of the previous month's activity. */
+      monthly_recap: z.boolean().default(false),
     })
     .prefault({}),
 
   schedule: z
     .object({
       reconcile: durationString.default("1h"),
+      support: durationString.default("30m"),
       releases: durationString.default("15m"),
       dashboard: durationString.default("15m"),
       events: durationString.default("1h"),
@@ -345,6 +364,12 @@ export const configSchema = z.object({
        * tier thresholds can be evaluated.
        */
       public_sponsor_amounts: z.boolean().default(false),
+      /**
+       * Show the combined recurring monthly total on the dashboard. An
+       * aggregate, never per-sponsor — many projects publish this figure on
+       * their own site while keeping individual amounts private.
+       */
+      public_funding_total: z.boolean().default(false),
     })
     .prefault({}),
 });
@@ -423,9 +448,10 @@ export interface MergecordConfig {
     labels: string[];
     linkBack: boolean;
   };
-  feed: { significantPrLabels: string[]; announceNewSponsors: boolean };
-  schedule: { reconcileMs: number; releasesMs: number; dashboardMs: number; eventsMs: number };
-  privacy: { publicSponsorAmounts: boolean };
+  feed: { significantPrLabels: string[]; announceNewSponsors: boolean; monthlyRecap: boolean };
+  schedule: { reconcileMs: number; releasesMs: number; dashboardMs: number; eventsMs: number; supportMs: number };
+  support?: { channel: string; alertChannel: string; unansweredAfterMs: number };
+  privacy: { publicSponsorAmounts: boolean; publicFundingTotal: boolean };
   sponsors: {
     pageUrl: string | null;
     /** Null when the project has not opted into a spotlight section. */
@@ -594,6 +620,7 @@ export function normalize(raw: RawConfig): MergecordConfig {
       // Compared case-insensitively; GitHub labels are not case-normalized.
       significantPrLabels: raw.feed.significant_pr_labels.map((label) => label.toLowerCase()),
       announceNewSponsors: raw.feed.announce_new_sponsors,
+      monthlyRecap: raw.feed.monthly_recap,
     },
     onboarding: {
       contributingUrl: raw.onboarding.contributing_url ?? null,
@@ -604,9 +631,13 @@ export function normalize(raw: RawConfig): MergecordConfig {
       eventsMs: parseDuration(raw.schedule.events),
       reconcileMs: parseDuration(raw.schedule.reconcile),
       releasesMs: parseDuration(raw.schedule.releases),
+      supportMs: parseDuration(raw.schedule.support),
       dashboardMs: parseDuration(raw.schedule.dashboard),
     },
-    privacy: { publicSponsorAmounts: raw.privacy.public_sponsor_amounts },
+    privacy: {
+      publicSponsorAmounts: raw.privacy.public_sponsor_amounts,
+      publicFundingTotal: raw.privacy.public_funding_total,
+    },
     sponsors: {
       pageUrl: raw.sponsors?.page_url ?? null,
       spotlight: raw.sponsors?.spotlight
@@ -632,6 +663,14 @@ export function normalize(raw: RawConfig): MergecordConfig {
   };
 
   if (raw.opencollective) config.openCollective = raw.opencollective;
+
+  if (raw.support) {
+    config.support = {
+      channel: raw.support.channel,
+      alertChannel: raw.support.alert_channel,
+      unansweredAfterMs: parseDuration(raw.support.unanswered_after),
+    };
+  }
 
   if (raw.faq) {
     config.faq = {

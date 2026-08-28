@@ -77,6 +77,13 @@ sponsors:
         name: Promptless
         url: https://vale.sh/sponsors/promptless
 
+# Backstage housekeeping for the support channel: unanswered questions are
+# surfaced to staff, and answers the room endorsed with a ✅ are nudged
+# toward the FAQ. Members never see either.
+support:
+  channel: support
+  alert_channel: moderator-only
+
 discord:
   guild_id: "${DISCORD_GUILD_ID}"
 
@@ -241,6 +248,9 @@ feed:
   # without naming anyone, and amounts are never shown.
   announce_new_sponsors: true
 
+  # One post a month: first-time contributors by name, and the month's counts.
+  monthly_recap: true
+
 schedule:
   reconcile: 1h
   releases: 15m
@@ -250,3 +260,7 @@ schedule:
 privacy:
   # Sponsorship amounts are never displayed while this is false.
   public_sponsor_amounts: false
+
+  # The combined recurring monthly total on the dashboard — an aggregate,
+  # matching what vale.sh/sponsor already publishes; never per-sponsor.
+  public_funding_total: true

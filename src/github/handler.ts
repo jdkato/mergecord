@@ -1,7 +1,9 @@
 import { milestoneReached, recordMergedPullRequest } from "../contributors/service.js";
 import { fetchMember, resolveChannel, type BotContext } from "../discord/context.js";
 import {
+  escalationClosedView,
   firstContributionView,
+  goodFirstIssueView,
   milestoneView,
   newSponsorView,
   significantPullRequestView,
@@ -30,7 +32,63 @@ export async function handleEvent(ctx: BotContext, event: WebhookEvent): Promise
       return handleMergedPullRequest(ctx, event);
     case "sponsorship":
       return handleSponsorship(ctx, event);
+    case "issue_closed":
+      return handleIssueClosed(ctx, event);
+    case "issue_labeled":
+      return handleIssueLabeled(ctx, event);
   }
+}
+
+/**
+ * Closes the loop escalation opened: when the issue a Discord conversation
+ * became is resolved, the resolution is posted back into the channel that
+ * raised it — the person who asked finds out without watching GitHub.
+ */
+async function handleIssueClosed(
+  ctx: BotContext,
+  event: Extract<WebhookEvent, { kind: "issue_closed" }>,
+): Promise<void> {
+  const escalation = await ctx.store.findEscalationByIssue(event.repository, event.number);
+  if (!escalation?.channelId) return;
+
+  // A reopened-then-reclosed issue should not announce twice.
+  const claimKey = `escalation-closed:${event.repository}#${event.number}`;
+  if ((await ctx.store.getState(claimKey)) !== null) return;
+
+  const channel = await ctx.client.channels.fetch(escalation.channelId).catch(() => null);
+  if (!channel?.isTextBased() || !("send" in channel) || typeof channel.send !== "function") return;
+
+  await channel.send({
+    ...v2Payload(escalationClosedView(ctx.config, event)),
+    reply: { messageReference: escalation.discordMessageId, failIfNotExists: false },
+  });
+  await ctx.store.setState(claimKey, new Date().toISOString());
+  log.info("Reported an escalated issue's resolution back to Discord", {
+    repository: event.repository,
+    number: event.number,
+  });
+}
+
+/**
+ * Turns labeling into recruiting: an issue marked with a good-first-issue
+ * label becomes an invitation in the feed, once per issue.
+ */
+async function handleIssueLabeled(
+  ctx: BotContext,
+  event: Extract<WebhookEvent, { kind: "issue_labeled" }>,
+): Promise<void> {
+  const wanted = ctx.config.onboarding.goodFirstIssueLabels.map((label) => label.toLowerCase());
+  if (!wanted.includes(event.label.toLowerCase())) return;
+
+  const claimKey = `gfi:${event.repository}#${event.number}`;
+  if ((await ctx.store.getState(claimKey)) !== null) return;
+
+  await postToFeed(ctx, goodFirstIssueView(ctx.config, event));
+  await ctx.store.setState(claimKey, new Date().toISOString());
+  log.info("Invited newcomers to a good first issue", {
+    repository: event.repository,
+    number: event.number,
+  });
 }
 
 async function handleRelease(ctx: BotContext, repository: string, releaseId: number): Promise<void> {
