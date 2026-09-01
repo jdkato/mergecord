@@ -71,10 +71,17 @@ export interface EscalationRecord {
 }
 
 /** One month of activity, for the feed's recap. */
+/** What a monthly recap says, once every figure has been gathered. */
 export interface MonthlyRecap {
   newContributors: string[];
   mergedPullRequests: number;
   releases: number;
+  packages: number;
+  newSponsors: number;
+}
+
+/** The half of a recap the store can answer from its own rows. */
+export interface RecapCounts {
   packages: number;
   newSponsors: number;
 }
@@ -150,7 +157,13 @@ export interface Store {
    * Records a package and reports whether this call first saw it, so a newly
    * listed package is announced exactly once.
    */
-  markPackageSeen(pkg: { name: string; owner: string | null; repository: string | null }): Promise<boolean>;
+  markPackageSeen(pkg: {
+    name: string;
+    owner: string | null;
+    repository: string | null;
+    /** True while the first sweep claims a registry the bot has never read. */
+    seeded?: boolean;
+  }): Promise<boolean>;
   /** Packages published under a GitHub owner, matched case-insensitively. */
   countPackagesByOwner(owner: string): Promise<number>;
   /** Every package the registry has ever listed. */
@@ -199,7 +212,7 @@ export interface Store {
   /** Combined active recurring support, in cents per month. */
   sumActiveMonthlyCents(): Promise<number>;
   /** Activity between two instants, for the monthly recap. */
-  monthlyRecap(start: Date, end: Date): Promise<MonthlyRecap>;
+  recapCounts(start: Date, end: Date): Promise<RecapCounts>;
 
   /* Durable state -------------------------------------------------------- */
   getState(key: string): Promise<string | null>;

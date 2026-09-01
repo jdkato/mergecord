@@ -606,6 +606,36 @@ permission.
 - Link URLs are delivered as ephemeral replies, since the URL authorizes a link
   to the person who invoked it.
 
+## The monthly recap
+
+Once a month the feed gets one post naming the people who landed their first
+pull request, and counting what else the month held. The first run after
+enabling it seeds silently, like every other announcer: a project switching
+this on mid-month should not get a recap of a month it half-missed.
+
+**Every figure is timed by when it happened, not by when the bot heard about
+it.** That distinction is the whole difficulty. A fresh install claims every
+existing release and every registry entry in one silent sweep, so counting
+those rows by their own timestamps would report a project's entire history as
+though it happened in the month the bot arrived — 240 releases in August, from
+a project that shipped four.
+
+So each figure comes from wherever it is true:
+
+- **First-time contributors** and **pull requests merged** are asked of
+  GitHub, scoped to the month. "First-time" means no merged pull request in
+  any project repository before the month began, which the bot's own
+  contribution table cannot answer — it holds the earliest pull request the
+  bot has *seen*, and a sync reads the most recent hundred per repository, so
+  a maintainer of ten years reads as new. Bot accounts are not counted as
+  contributors.
+- **Releases** are counted by publication date, so a release claimed during
+  seeding counts in the month it shipped, if at all.
+- **New packages** and **new sponsors** come from the store, which is right
+  here: both rows are written the moment the thing becomes true. Registry
+  entries claimed by the silent first sweep are marked as such and never
+  counted as new.
+
 ## The dashboard
 
 Point `discord.channels.status` at a channel and Mergecord keeps one message

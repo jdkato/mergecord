@@ -48,6 +48,9 @@ export async function syncPackages(ctx: BotContext): Promise<PackageSyncResult> 
       name: entry.name,
       owner: entry.owner,
       repository: entry.repository,
+      // Recorded as seeded so a recap never reports the first read of the
+      // registry as a month's worth of new packages.
+      seeded: seeding,
     });
 
     if (!isNew || seeding) continue;
