@@ -9,6 +9,7 @@ import { GitHubClient } from "./github/client.js";
 import { updateDashboard } from "./dashboard/service.js";
 import { syncEvents } from "./events/service.js";
 import { AlgoliaDocsClient } from "./algolia/client.js";
+import { sweepBlog } from "./blog/service.js";
 import { GitBookClient } from "./gitbook/client.js";
 import { createHttpServer } from "./http/server.js";
 import { LinkingService } from "./identity/linking.js";
@@ -177,6 +178,16 @@ async function onReady(ctx: BotContext): Promise<void> {
             intervalMs: ctx.config.schedule.eventsMs,
             runOnStart: true,
             run: () => syncEvents(ctx),
+          },
+        ]
+      : []),
+    ...(ctx.config.blog
+      ? [
+          {
+            name: "blog",
+            intervalMs: ctx.config.schedule.blogMs,
+            runOnStart: true,
+            run: () => sweepBlog(ctx),
           },
         ]
       : []),

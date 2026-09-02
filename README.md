@@ -33,6 +33,8 @@ Discord a useful interface to the project itself.
   already answer get a link instead of a retype.
 - **Recognizes package authors** from the project's own registry, and announces
   newly listed packages.
+- **Announces new blog posts** from the project's RSS feed, as a title, a
+  summary and a link.
 - **Marks who knows which area** through repository-scoped roles, including
   third-party ecosystem repositories.
 - **Publishes project events as native Discord scheduled events**, so office
@@ -532,6 +534,27 @@ repositories.
 Like releases, the first sync on a fresh database seeds silently rather than
 announcing a project's entire existing registry.
 
+## Blog
+
+Point Mergecord at the blog's RSS feed and each new post gets a card in the
+project feed, or in a channel of its own.
+
+```yaml
+blog:
+  feed_url: https://vale.sh/blog/rss.xml
+  # channel: blog
+```
+
+The card is the title, the feed's summary and a link, and nothing more. The
+post is the canonical copy, and a card that inlined the body would go stale
+the first time the post was edited in place.
+
+Posts are matched by GUID, so an edited title is not a second announcement,
+and a burst of posts is announced oldest first. Like releases, the first read
+on a fresh database seeds silently rather than replaying the archive. A post
+the bot could not send, because the channel does not exist yet, is retried on
+the next sweep once it does.
+
 ## Documentation search
 
 Point Mergecord at a GitBook space and `/docs` searches it from Discord,
@@ -646,6 +669,7 @@ network access.
 
 ```
 src/
+├── blog/            Blog feed reading and announcements
 ├── config/          YAML loading, validation, and normalization
 ├── contributors/    Contribution tracking and profiles
 ├── dashboard/       Persistent project status message

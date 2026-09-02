@@ -93,6 +93,25 @@ discord:
   });
 });
 
+describe("the blog block", () => {
+  it("is off unless configured, and defaults to the project feed channel", () => {
+    assert.equal(parseConfig(MINIMAL, {}).blog, undefined);
+
+    const config = parseConfig(`${MINIMAL}\nblog:\n  feed_url: https://vale.sh/blog/rss.xml\n`, {});
+    assert.deepEqual(config.blog, { feedUrl: "https://vale.sh/blog/rss.xml", channel: null });
+    assert.equal(config.schedule.blogMs, 60 * 60 * 1000);
+  });
+
+  it("carries a dedicated channel when one is named", () => {
+    const config = parseConfig(`${MINIMAL}\nblog:\n  feed_url: https://vale.sh/blog/rss.xml\n  channel: blog\n`, {});
+    assert.equal(config.blog?.channel, "blog");
+  });
+
+  it("rejects a feed URL that is not a URL", () => {
+    assert.throws(() => parseConfig(`${MINIMAL}\nblog:\n  feed_url: rss.xml\n`, {}), ConfigError);
+  });
+});
+
 describe("parseConfig", () => {
   it("accepts a minimal config and applies schedule defaults", () => {
     const config = parseConfig(MINIMAL, {});

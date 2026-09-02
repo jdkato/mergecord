@@ -495,6 +495,19 @@ export class SqliteStore implements Store {
     return result.changes === 1;
   }
 
+  /* Blog ------------------------------------------------------------------ */
+
+  async markBlogPostSeen(guid: string): Promise<boolean> {
+    const result = this.db
+      .prepare("INSERT OR IGNORE INTO known_blog_posts (guid, first_seen_at) VALUES (?, ?)")
+      .run(guid, toEpoch(new Date()));
+    return result.changes === 1;
+  }
+
+  async forgetBlogPost(guid: string): Promise<void> {
+    this.db.prepare("DELETE FROM known_blog_posts WHERE guid = ?").run(guid);
+  }
+
   /* Events ---------------------------------------------------------------- */
 
   async recordScheduledEvent(key: string, discordEventId: string, startsAt: Date): Promise<void> {

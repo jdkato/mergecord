@@ -225,6 +225,16 @@ describe("style discovery", () => {
   });
 });
 
+describe("blog posts", () => {
+  it("reports a post as new exactly once, until it is forgotten", async () => {
+    assert.equal(await store.markBlogPostSeen("https://vale.sh/blog/voices"), true);
+    assert.equal(await store.markBlogPostSeen("https://vale.sh/blog/voices"), false);
+
+    await store.forgetBlogPost("https://vale.sh/blog/voices");
+    assert.equal(await store.markBlogPostSeen("https://vale.sh/blog/voices"), true);
+  });
+});
+
 describe("known packages", () => {
   const pkg = (name: string, owner: string | null = "alice") => ({
     name,

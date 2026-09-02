@@ -43,7 +43,7 @@ export function requiredChannels(config: MergecordConfig): RequiredChannel[] {
     wanted.push({
       key: "discord.channels.project_feed",
       reference: channels.projectFeed,
-      purpose: "First contributions, milestones, new sponsors and packages",
+      purpose: "First contributions, milestones, new sponsors, packages and blog posts",
     });
   }
 
@@ -52,6 +52,14 @@ export function requiredChannels(config: MergecordConfig): RequiredChannel[] {
       key: "discord.channels.status",
       reference: channels.status,
       purpose: "The live project dashboard, edited in place",
+    });
+  }
+
+  if (config.blog?.channel) {
+    wanted.push({
+      key: "blog.channel",
+      reference: config.blog.channel,
+      purpose: "New blog posts",
     });
   }
 

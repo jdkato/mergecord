@@ -165,6 +165,15 @@ export interface Store {
   /** Every repository seen carrying the discovery topic. */
   countStyleRepos(): Promise<number>;
 
+  /* Blog ------------------------------------------------------------------ */
+  /**
+   * Records a blog post and reports whether this call first saw it, so a new
+   * post is announced exactly once.
+   */
+  markBlogPostSeen(guid: string): Promise<boolean>;
+  /** Releases a post that could not be announced, so the next sweep retries. */
+  forgetBlogPost(guid: string): Promise<void>;
+
   /* Events ---------------------------------------------------------------- */
   recordScheduledEvent(key: string, discordEventId: string, startsAt: Date): Promise<void>;
   getScheduledEvent(key: string): Promise<{ discordEventId: string; startsAt: Date } | null>;

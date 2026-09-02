@@ -640,6 +640,16 @@ export function newStyleRepoView(
   return announcementView(COLORS.info, lines.join("\n"), footer.join(" · "), githubAvatar(repo.fullName.split("/")[0]!));
 }
 
+export function blogPostView(
+  config: MergecordConfig,
+  post: { title: string; url: string; description: string | null },
+): ContainerBuilder {
+  const lines = [`## ✍️ New on the blog: [${truncate(post.title, 200)}](${post.url})`];
+  if (post.description) lines.push(truncate(post.description, 1000));
+
+  return announcementView(COLORS.info, lines.join("\n"), `${config.project.name} — blog`);
+}
+
 export function packagesEmbed(
   config: MergecordConfig,
   entries: { name: string; description: string | null; homepage: string | null; tags: string[] }[],

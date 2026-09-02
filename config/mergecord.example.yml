@@ -250,6 +250,12 @@ algolia:
 styles:
   github_topic: vale-linter-style
 
+# Optional. Announces new posts from the project's blog, read through its RSS
+# feed. Posts go to the project feed unless a channel is named here.
+blog:
+  feed_url: https://vale.sh/blog/rss.xml
+  # channel: blog
+
 # Optional. Enables /docs, which searches the project documentation from
 # Discord. Requires GITBOOK_TOKEN. Remove this block to drop the command.
 gitbook:
@@ -309,6 +315,9 @@ schedule:
 
   # How often to re-read the project's event list.
   events: 1h
+
+  # How often to check the blog feed for new posts.
+  blog: 1h
 
   # How often to rewrite the dashboard message. The "last updated" line is a
   # Discord relative timestamp, so it keeps counting up between rewrites.

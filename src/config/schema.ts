@@ -296,6 +296,15 @@ export const configSchema = z.object({
     })
     .optional(),
 
+  /** Announces new posts from the project's blog, read through its RSS feed. */
+  blog: z
+    .object({
+      feed_url: z.string().url(),
+      /** Defaults to the project feed channel. */
+      channel: z.string().min(1).optional(),
+    })
+    .optional(),
+
   gitbook: z
     .object({
       /** The GitBook space to search. Found in the space's URL or via the API. */
@@ -353,6 +362,7 @@ export const configSchema = z.object({
       releases: durationString.default("15m"),
       dashboard: durationString.default("15m"),
       events: durationString.default("1h"),
+      blog: durationString.default("1h"),
     })
     .prefault({}),
 
@@ -441,6 +451,7 @@ export interface MergecordConfig {
   gitbook?: { spaceId: string; siteUrl: string | null };
   algolia?: { appId: string; searchKey: string; index: string };
   styles?: { githubTopic: string };
+  blog?: { feedUrl: string; channel: string | null };
   escalation: {
     /** Null when no default is configured and the project has several repos. */
     defaultRepository: string | null;
@@ -449,7 +460,14 @@ export interface MergecordConfig {
     linkBack: boolean;
   };
   feed: { significantPrLabels: string[]; announceNewSponsors: boolean; monthlyRecap: boolean };
-  schedule: { reconcileMs: number; releasesMs: number; dashboardMs: number; eventsMs: number; supportMs: number };
+  schedule: {
+    reconcileMs: number;
+    releasesMs: number;
+    dashboardMs: number;
+    eventsMs: number;
+    supportMs: number;
+    blogMs: number;
+  };
   support?: { channel: string; alertChannel: string; unansweredAfterMs: number };
   privacy: { publicSponsorAmounts: boolean; publicFundingTotal: boolean };
   sponsors: {
@@ -633,6 +651,7 @@ export function normalize(raw: RawConfig): MergecordConfig {
       releasesMs: parseDuration(raw.schedule.releases),
       supportMs: parseDuration(raw.schedule.support),
       dashboardMs: parseDuration(raw.schedule.dashboard),
+      blogMs: parseDuration(raw.schedule.blog),
     },
     privacy: {
       publicSponsorAmounts: raw.privacy.public_sponsor_amounts,
@@ -722,6 +741,10 @@ export function normalize(raw: RawConfig): MergecordConfig {
 
   if (raw.styles) {
     config.styles = { githubTopic: raw.styles.github_topic };
+  }
+
+  if (raw.blog) {
+    config.blog = { feedUrl: raw.blog.feed_url, channel: raw.blog.channel ?? null };
   }
 
   return config;

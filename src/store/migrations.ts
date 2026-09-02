@@ -189,6 +189,14 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE escalated_messages ADD COLUMN channel_id TEXT;
   `,
+
+  // 12 — blog posts already seen in the feed, so a new one is announced once.
+  `
+  CREATE TABLE known_blog_posts (
+    guid          TEXT PRIMARY KEY,
+    first_seen_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function migrate(db: Database): number {
