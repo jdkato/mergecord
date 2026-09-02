@@ -202,6 +202,12 @@ packages:
     - vale-cli
     - errata-ai
 
+# Announces new posts from the project's blog, read through its RSS feed.
+# Each post gets a card in the project feed: the title, the summary and a
+# link, which vale.sh's end-of-post action points readers back to.
+blog:
+  feed_url: https://vale.sh/blog/rss.xml
+
 # Enables /docs through the site's Algolia DocSearch index. These are the
 # same public search-only credentials vale.sh ships in its own JavaScript,
 # so nothing here is secret and no GitBook token is needed.
@@ -254,6 +260,7 @@ schedule:
   reconcile: 1h
   releases: 15m
   events: 1h
+  blog: 1h
   dashboard: 15m
 
 privacy:
