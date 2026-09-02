@@ -182,6 +182,82 @@ export class GitHubClient {
   }
 
   /**
+   * Pull requests merged into the project's own repositories inside a window,
+   * with the people who wrote them.
+   *
+   * Asked of GitHub rather than counted from the bot's own tables, because
+   * those record when the bot learned of something. A bot installed last week
+   * has a table full of rows stamped last week, which is a fine claim about
+   * the bot and a false one about the month.
+   */
+  async mergedPullRequestsBetween(
+    start: Date,
+    end: Date,
+  ): Promise<{ total: number; authors: string[] }> {
+    const window = `merged:${stamp(start)}..${stamp(new Date(end.getTime() - 1000))}`;
+    const result = { total: 0, authors: new Set<string>() };
+
+    for (const batch of chunkTerms(this.repos.map((repo) => `repo:${this.org}/${repo}`))) {
+      const q = `${batch.join(" ")} type:pr is:merged ${window}`;
+      try {
+        let pages = 0;
+
+        for await (const { data } of this.rest.paginate.iterator(
+          this.rest.search.issuesAndPullRequests,
+          { q, per_page: 100 },
+        )) {
+          for (const item of data) {
+            result.total += 1;
+            // A release bot opening its own pull requests is not a contributor.
+            if (item.user && item.user.type !== "Bot" && !item.user.login.endsWith("[bot]")) {
+              result.authors.add(item.user.login);
+            }
+          }
+
+          // Search stops serving results past a thousand anyway, and a month
+          // busy enough to reach this has a recap worth reading regardless of
+          // whether the last few names made it.
+          pages += 1;
+          if (pages >= PAGE_BUDGET) break;
+        }
+      } catch (error) {
+        this.log.warn("Listing the month's merged pull requests failed for one batch", {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+
+    return { total: result.total, authors: [...result.authors].sort((a, b) => a.localeCompare(b)) };
+  }
+
+  /**
+   * Whether somebody had already landed a pull request in the project before
+   * a given moment — the question "first-time contributor" actually asks, and
+   * one the bot's own contribution table cannot answer: it holds the earliest
+   * pull request the bot has seen, which for a long-standing contributor is
+   * merely the most recent hundred.
+   */
+  async hasMergedPullRequestBefore(login: string, before: Date): Promise<boolean> {
+    for (const batch of chunkTerms(this.repos.map((repo) => `repo:${this.org}/${repo}`))) {
+      const q = `${batch.join(" ")} type:pr is:merged author:${login} merged:<${stamp(before)}`;
+      try {
+        const { data } = await this.rest.search.issuesAndPullRequests({ q, per_page: 1 });
+        if (data.total_count > 0) return true;
+      } catch (error) {
+        // Unknown means "not new": crediting a first contribution that is not
+        // one is the worse of the two mistakes.
+        this.log.warn("Checking for earlier contributions failed", {
+          login,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
    * Every label defined across the project's repositories, deduplicated
    * case-insensitively and sorted by how many repositories define them, so
    * the labels shared across the project surface first.
@@ -534,6 +610,14 @@ function toReleaseSummary(
 
 function isNotFound(error: unknown): boolean {
   return typeof error === "object" && error !== null && "status" in error && error.status === 404;
+}
+
+/** How many pages of search results one recap query is willing to walk. */
+const PAGE_BUDGET = 5;
+
+/** Search reads ISO timestamps; the milliseconds are noise it does not want. */
+function stamp(date: Date): string {
+  return date.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 /**

@@ -272,6 +272,36 @@ describe("known packages", () => {
   });
 });
 
+describe("recap counts", () => {
+  const window = { start: new Date(Date.now() - 86_400_000), end: new Date(Date.now() + 86_400_000) };
+
+  it("counts a package listed since the registry was first read", async () => {
+    await store.markPackageSeen({ name: "New", owner: "alice", repository: "alice/New" });
+
+    const counts = await store.recapCounts(window.start, window.end);
+    assert.equal(counts.packages, 1);
+  });
+
+  it("does not count a registry the first sweep merely claimed", async () => {
+    // Every package a project already had would otherwise read as a month's
+    // worth of new ones, in whichever month the bot was installed.
+    await store.markPackageSeen({ name: "Old", owner: "alice", repository: "alice/Old", seeded: true });
+
+    const counts = await store.recapCounts(window.start, window.end);
+    assert.equal(counts.packages, 0);
+  });
+
+  it("counts sponsors welcomed in the window, and none outside it", async () => {
+    await store.markSponsorAnnounced("github_sponsors", "acct-1");
+
+    assert.equal((await store.recapCounts(window.start, window.end)).newSponsors, 1);
+    assert.equal(
+      (await store.recapCounts(new Date(0), new Date(Date.now() - 86_400_000))).newSponsors,
+      0,
+    );
+  });
+});
+
 describe("announcement claims", () => {
   it("only lets one caller claim a milestone", async () => {
     assert.equal(await store.markMilestoneAnnounced(7, 10), true);

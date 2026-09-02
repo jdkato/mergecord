@@ -190,7 +190,16 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE escalated_messages ADD COLUMN channel_id TEXT;
   `,
 
-  // 12 — blog posts already seen in the feed, so a new one is announced once.
+  // 12 — which package rows were claimed by the silent first sweep rather
+  // than genuinely listed since. Without it a monthly recap counts the whole
+  // registry as new in the month the bot was installed. Existing rows are
+  // marked seeded: whatever they were, they are not news now.
+  `
+  ALTER TABLE known_packages ADD COLUMN seeded INTEGER NOT NULL DEFAULT 0;
+  UPDATE known_packages SET seeded = 1;
+  `,
+
+  // 13 — blog posts already seen in the feed, so a new one is announced once.
   `
   CREATE TABLE known_blog_posts (
     guid          TEXT PRIMARY KEY,

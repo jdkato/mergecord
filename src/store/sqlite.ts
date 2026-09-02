@@ -7,7 +7,7 @@ import type {
   EscalationRecord,
   IdentityLink,
   ManualGrant,
-  MonthlyRecap,
+  RecapCounts,
   OAuthState,
   SponsorshipRecord,
   Store,
@@ -445,6 +445,8 @@ export class SqliteStore implements Store {
     name: string;
     owner: string | null;
     repository: string | null;
+    /** True while the first sweep claims a registry the bot has never read. */
+    seeded?: boolean;
   }): Promise<boolean> {
     // An upsert cannot distinguish a first sighting from a refresh, and that
     // distinction is the whole point: it decides whether to announce.
@@ -461,10 +463,10 @@ export class SqliteStore implements Store {
 
       this.db
         .prepare(
-          `INSERT INTO known_packages (name, owner, repository, first_seen_at)
-           VALUES (?, ?, ?, ?)`,
+          `INSERT INTO known_packages (name, owner, repository, first_seen_at, seeded)
+           VALUES (?, ?, ?, ?, ?)`,
         )
-        .run(pkg.name, pkg.owner, pkg.repository, toEpoch(new Date()));
+        .run(pkg.name, pkg.owner, pkg.repository, toEpoch(new Date()), pkg.seeded ? 1 : 0);
       return true;
     })();
   }
@@ -649,29 +651,27 @@ export class SqliteStore implements Store {
     return row.total;
   }
 
-  async monthlyRecap(start: Date, end: Date): Promise<MonthlyRecap> {
+  /**
+   * The part of a recap the store can answer honestly.
+   *
+   * Everything else it holds is bookkeeping — when a release was claimed,
+   * when a pull request was recorded — which says when the bot ran, not when
+   * anything happened. Those figures come from GitHub instead.
+   *
+   * A newly listed package and a newly announced sponsor are different: both
+   * rows are written the moment the thing becomes true, so their timestamps
+   * mean what a recap needs them to mean. Rows claimed by the silent first
+   * sweep are excluded, since a registry read for the first time is not a
+   * month's worth of new packages.
+   */
+  async recapCounts(start: Date, end: Date): Promise<RecapCounts> {
     const range = { start: toEpoch(start), end: toEpoch(end) };
-    const count = (sql: string) =>
-      (this.db.prepare(sql).get(range) as { n: number }).n;
-
-    const contributors = this.db
-      .prepare(
-        `SELECT DISTINCT github_login FROM contributions
-         WHERE first_contribution_at >= @start AND first_contribution_at < @end
-         ORDER BY github_login COLLATE NOCASE`,
-      )
-      .all(range) as { github_login: string }[];
+    const count = (sql: string) => (this.db.prepare(sql).get(range) as { n: number }).n;
 
     return {
-      newContributors: contributors.map((row) => row.github_login),
-      mergedPullRequests: count(
-        "SELECT COUNT(*) AS n FROM recorded_pull_requests WHERE recorded_at >= @start AND recorded_at < @end",
-      ),
-      releases: count(
-        "SELECT COUNT(*) AS n FROM announced_releases WHERE announced_at >= @start AND announced_at < @end",
-      ),
       packages: count(
-        "SELECT COUNT(*) AS n FROM known_packages WHERE first_seen_at >= @start AND first_seen_at < @end",
+        `SELECT COUNT(*) AS n FROM known_packages
+         WHERE seeded = 0 AND first_seen_at >= @start AND first_seen_at < @end`,
       ),
       newSponsors: count(
         "SELECT COUNT(*) AS n FROM announced_sponsors WHERE announced_at >= @start AND announced_at < @end",

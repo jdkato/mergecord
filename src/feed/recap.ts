@@ -1,5 +1,6 @@
 import { resolveChannel, type BotContext } from "../discord/context.js";
 import { monthlyRecapView, v2Payload } from "../discord/embeds.js";
+import type { MonthlyRecap } from "../store/types.js";
 import { logger } from "../util/logger.js";
 
 /**
@@ -48,7 +49,7 @@ export async function postMonthlyRecap(ctx: BotContext): Promise<"posted" | "see
   if (last === current) return "skipped";
 
   const { start, end, label } = previousMonthBounds(new Date());
-  const recap = await ctx.store.monthlyRecap(start, end);
+  const recap = await gatherRecap(ctx, start, end);
 
   const channel =
     (await resolveChannel(ctx, ctx.config.discord.channels.projectFeed)) ??
@@ -62,4 +63,46 @@ export async function postMonthlyRecap(ctx: BotContext): Promise<"posted" | "see
   await ctx.store.setState(STATE_KEY, current);
   log.info("Posted the monthly recap", { month: label });
   return "posted";
+}
+
+/**
+ * What the month actually held.
+ *
+ * The figures come from wherever they are true. GitHub knows when a pull
+ * request was merged and when a release was published; the store knows when a
+ * package was first listed and when a sponsor was welcomed, because it writes
+ * those rows at the moment they become true.
+ *
+ * What the store cannot answer is anything stamped with when the bot recorded
+ * it. A fresh install claims every existing release and every registry entry
+ * in one sweep, so counting those rows by their own timestamps reports the
+ * project's whole history as though it happened in the month the bot arrived.
+ */
+export async function gatherRecap(ctx: BotContext, start: Date, end: Date): Promise<MonthlyRecap> {
+  const [merged, releases, counts] = await Promise.all([
+    ctx.github.mergedPullRequestsBetween(start, end),
+    ctx.github.listRecentReleases(100),
+    ctx.store.recapCounts(start, end),
+  ]);
+
+  const newContributors: string[] = [];
+  for (const login of merged.authors) {
+    if (!(await ctx.github.hasMergedPullRequestBefore(login, start))) newContributors.push(login);
+  }
+
+  return {
+    newContributors,
+    mergedPullRequests: merged.total,
+    // Published in the month, not announced in it: a release the bot claimed
+    // while seeding was published long before anyone here saw it.
+    releases: releases.filter(
+      (release) =>
+        !release.draft &&
+        release.publishedAt !== null &&
+        release.publishedAt >= start &&
+        release.publishedAt < end,
+    ).length,
+    packages: counts.packages,
+    newSponsors: counts.newSponsors,
+  };
 }
