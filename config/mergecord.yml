@@ -166,10 +166,10 @@ onboarding:
     - good first issue
     - help wanted
 
-  # Greet new members in the feed, alongside the releases, merged pull
-  # requests and new packages they are arriving into the middle of.
-  # Requires Server Members Intent in the developer portal.
-  welcome_channel: feed
+  # Greet new members in their own channel, so welcomes and waves do not
+  # interleave with the releases, merged pull requests and packages in the
+  # feed. Requires Server Members Intent in the developer portal.
+  welcome_channel: welcome
 
 # Lets maintainers promote a #showcase post into a pull request adding an
 # entry to the site's adopters list. Needs a GITHUB_TOKEN with write access.
