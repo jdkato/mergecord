@@ -5,6 +5,7 @@ import { parseConfig } from "../config/load.js";
 import { selectSpotlight, summarizeSponsors } from "../sponsors/service.js";
 import type { SponsorshipRecord } from "../store/types.js";
 import {
+  blogPostView,
   linkifyReleaseNotes,
   parseWelcome,
   releaseTitle,
@@ -127,6 +128,35 @@ discord:
 
   it("drops the wave line once the last wave is taken back", () => {
     assert.equal(texts(welcomeView(config, "<@123>", [])).length, 1);
+  });
+});
+
+describe("the blog card", () => {
+  const config = parseConfig(
+    `
+project:
+  name: Vale
+github:
+  organization: vale-cli
+  repositories:
+    - vale
+discord:
+  guild_id: "1"
+`,
+    {},
+  );
+  const post = { title: "Linting commit messages", url: "https://vale.sh/blog/commits", description: "Subject, body, trailers." };
+  const types = (view: ReturnType<typeof blogPostView>): number[] =>
+    (view.toJSON().components as { type: number }[]).map((c) => c.type);
+
+  it("shows the banner at full width between the summary and the footer", () => {
+    const json = blogPostView(config, { ...post, imageUrl: "https://vale.sh/blog/og/commits.png" }).toJSON();
+    assert.deepEqual(types(blogPostView(config, { ...post, imageUrl: "https://vale.sh/blog/og/commits.png" })), [10, 12, 10]);
+    assert.match(JSON.stringify(json), /blog\/og\/commits\.png/);
+  });
+
+  it("is text only when the feed carries no image", () => {
+    assert.deepEqual(types(blogPostView(config, { ...post, imageUrl: null })), [10, 10]);
   });
 });
 

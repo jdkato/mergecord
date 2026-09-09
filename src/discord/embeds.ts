@@ -4,6 +4,8 @@ import {
   ButtonStyle,
   ContainerBuilder,
   EmbedBuilder,
+  MediaGalleryBuilder,
+  MediaGalleryItemBuilder,
   SectionBuilder,
   SeparatorBuilder,
   TextDisplayBuilder,
@@ -640,14 +642,30 @@ export function newStyleRepoView(
   return announcementView(COLORS.info, lines.join("\n"), footer.join(" · "), githubAvatar(repo.fullName.split("/")[0]!));
 }
 
+/**
+ * A blog post: title, summary, and — when the feed carries one — the post's
+ * banner at full width beneath them, the way the link itself would unfurl.
+ */
 export function blogPostView(
   config: MergecordConfig,
-  post: { title: string; url: string; description: string | null },
+  post: { title: string; url: string; description: string | null; imageUrl?: string | null },
 ): ContainerBuilder {
   const lines = [`## ✍️ New on the blog: [${truncate(post.title, 200)}](${post.url})`];
   if (post.description) lines.push(truncate(post.description, 1000));
 
-  return announcementView(COLORS.info, lines.join("\n"), `${config.project.name} — blog`);
+  const container = new ContainerBuilder()
+    .setAccentColor(COLORS.info)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join("\n")));
+
+  if (post.imageUrl) {
+    container.addMediaGalleryComponents(
+      new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder().setURL(post.imageUrl)),
+    );
+  }
+
+  return container.addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(`-# ${config.project.name} — blog`),
+  );
 }
 
 export function packagesEmbed(

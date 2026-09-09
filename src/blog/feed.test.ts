@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { parseFeed } from "./feed.js";
 
 const FEED = `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
 	<channel>
 		<title>The Vale blog</title>
 		<link>https://vale.sh/blog</link>
@@ -14,11 +14,15 @@ const FEED = `<?xml version="1.0" encoding="UTF-8"?>
 			<guid isPermaLink="true">https://vale.sh/blog/openapi</guid>
 			<description>Lint the prose in a structured file, with errors at their exact location.</description>
 			<pubDate>Fri, 13 Mar 2026 00:00:00 GMT</pubDate>
+			<media:content url="https://vale.sh/blog/og/openapi.png" type="image/png" medium="image">
+				<media:description type="plain">An OpenAPI file with an alert at its exact line.</media:description>
+			</media:content>
 		</item>
 		<item>
 			<title><![CDATA[Voices <em>and</em> tone]]></title>
 			<link>https://vale.sh/blog/voices</link>
 			<pubDate>not a date</pubDate>
+			<enclosure url="https://vale.sh/blog/voices.mp3" type="audio/mpeg" length="1"/>
 		</item>
 		<item>
 			<title>No link, no post</title>
@@ -37,6 +41,15 @@ describe("parseFeed", () => {
     assert.equal(post?.guid, "https://vale.sh/blog/openapi");
     assert.equal(post?.description, "Lint the prose in a structured file, with errors at their exact location.");
     assert.equal(post?.publishedAt?.toISOString(), "2026-03-13T00:00:00.000Z");
+    assert.equal(post?.imageUrl, "https://vale.sh/blog/og/openapi.png");
+  });
+
+  it("takes an image from a thumbnail or an image enclosure, and ignores other media", () => {
+    const item = (media: string) => `<rss><channel><item><title>t</title><link>https://x/p</link>${media}</item></channel></rss>`;
+    assert.equal(parseFeed(item('<media:thumbnail url="https://x/t.png"/>'))[0]?.imageUrl, "https://x/t.png");
+    assert.equal(parseFeed(item('<enclosure url="https://x/e.jpg" type="image/jpeg" length="1"/>'))[0]?.imageUrl, "https://x/e.jpg");
+    assert.equal(parseFeed(item('<media:content url="https://x/v.mp4" type="video/mp4"/>'))[0]?.imageUrl, null);
+    assert.equal(posts[1]?.imageUrl, null);
   });
 
   it("unwraps CDATA, falls back to the link as guid, and keeps a post with a bad date", () => {

@@ -30,6 +30,7 @@ const post = (slug: string, date: string): BlogPost => ({
   url: `https://vale.sh/blog/${slug}`,
   description: null,
   publishedAt: new Date(date),
+  imageUrl: null,
 });
 
 let store: SqliteStore;
