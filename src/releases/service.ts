@@ -127,14 +127,21 @@ export async function pollReleases(ctx: BotContext): Promise<{ announced: number
     }
   }
 
+  // A repository that could not be read has not been seen. Marking it seeded
+  // on the strength of an empty answer would claim nothing and then announce
+  // everything the next time it reads — a feed reciting somebody else's back
+  // catalogue the moment a token is fixed.
+  const unread = new Set(ctx.github.unreadableExternalRepositories);
+
   for (const repository of seedingRepos) {
+    if (unread.has(repository)) continue;
     await ctx.store.setState(seededKey(repository), new Date().toISOString());
   }
 
   if (result.seeded > 0) {
     log.info("Seeded existing releases without announcing them", {
       count: result.seeded,
-      repositories: [...seedingRepos],
+      repositories: [...seedingRepos].filter((repository) => !unread.has(repository)),
     });
   }
 

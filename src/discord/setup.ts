@@ -1,6 +1,7 @@
 import { ChannelType, PermissionFlagsBits, type Guild } from "discord.js";
 
 import type { MergecordConfig } from "../config/schema.js";
+import type { ExternalRepoAccess } from "../github/client.js";
 
 /**
  * Pre-flight checks.
@@ -87,12 +88,24 @@ export interface SetupReport {
   missingPermissions: string[];
   canCreateChannels: boolean;
   canCreateRoles: boolean;
+  /**
+   * Whether the GitHub token reaches the configured third-party repositories.
+   *
+   * Passed in rather than read here: it is the one check that asks GitHub
+   * rather than the guild, and an unreadable repository is invisible in
+   * Discord — no error, no announcement, just a feed that never mentions it.
+   */
+  externalRepositories: ExternalRepoAccess[];
 }
 
 /** Whether a reference is a channel ID rather than a name. */
 const isId = (reference: string): boolean => /^\d+$/.test(reference);
 
-export function diagnose(guild: Guild, config: MergecordConfig): SetupReport {
+export function diagnose(
+  guild: Guild,
+  config: MergecordConfig,
+  externalRepositories: ExternalRepoAccess[] = [],
+): SetupReport {
   const me = guild.members.me;
   const botHighest = me?.roles.highest;
 
@@ -154,6 +167,7 @@ export function diagnose(guild: Guild, config: MergecordConfig): SetupReport {
     missingPermissions,
     canCreateChannels: me?.permissions.has(PermissionFlagsBits.ManageChannels) ?? false,
     canCreateRoles: me?.permissions.has(PermissionFlagsBits.ManageRoles) ?? false,
+    externalRepositories,
   };
 }
 
@@ -162,7 +176,8 @@ export function isReady(report: SetupReport): boolean {
   return (
     report.channels.every((entry) => entry.state === "found") &&
     report.roles.every((entry) => entry.state === "managed" && entry.drift.length === 0) &&
-    report.missingPermissions.length === 0
+    report.missingPermissions.length === 0 &&
+    report.externalRepositories.every((entry) => entry.readable)
   );
 }
 

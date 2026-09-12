@@ -43,7 +43,9 @@ export const setupCommand: ChatCommand = {
     await guild.roles.fetch();
     await guild.channels.fetch();
 
-    let report = diagnose(guild, ctx.config);
+    const externalAccess = await ctx.github.checkExternalAccess();
+
+    let report = diagnose(guild, ctx.config, externalAccess);
     const lines: string[] = [];
 
     if (interaction.options.getBoolean("create")) {
@@ -71,10 +73,11 @@ export const setupCommand: ChatCommand = {
       }
       if (lines.length > 0) lines.push("");
 
-      // Re-read, so what follows reflects what now exists.
+      // Re-read, so what follows reflects what now exists. Repository access
+      // is not something `create:true` can have changed, so it is not re-asked.
       await guild.roles.fetch();
       await guild.channels.fetch();
-      report = diagnose(guild, ctx.config);
+      report = diagnose(guild, ctx.config, externalAccess);
     }
 
     lines.push(...render(report, ctx));
@@ -124,6 +127,17 @@ function render(report: SetupReport, ctx: BotContext): string[] {
     lines.push("", "__Missing permissions__", `❌ ${report.missingPermissions.join(", ")}`);
   }
 
+  // Only worth a section when one is unreadable: a working token is the
+  // normal case and does not need a line per repository to say so.
+  const unreadable = report.externalRepositories.filter((entry) => !entry.readable);
+  if (unreadable.length > 0) {
+    lines.push("", "__Third-party repositories__");
+    for (const entry of unreadable) {
+      const why = entry.reason ? ` (${entry.reason.slice(0, 80)})` : "";
+      lines.push(`❌ \`${entry.repository}\`${why} — I cannot read it, so its releases never arrive`);
+    }
+  }
+
   lines.push("", "__Next__");
 
   if (isReady(report)) {
@@ -153,6 +167,13 @@ function render(report: SetupReport, ctx: BotContext): string[] {
   }
   if (report.missingPermissions.length > 0) {
     lines.push("Re-invite me with the permissions listed above, or grant them to my role.");
+  }
+  if (unreadable.length > 0) {
+    lines.push(
+      "Check that `GITHUB_TOKEN` reaches outside the organization — a classic token with " +
+        "`repo` does, a fine-grained one scoped to the organization does not — or drop the " +
+        "repository from `github.external_repositories`.",
+    );
   }
 
   return lines;

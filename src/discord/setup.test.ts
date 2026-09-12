@@ -82,6 +82,7 @@ describe("isReady", () => {
     missingPermissions: [],
     canCreateChannels: true,
     canCreateRoles: true,
+    externalRepositories: [],
     ...over,
   });
 
@@ -122,5 +123,16 @@ describe("isReady", () => {
 
   it("is not ready with a missing permission", () => {
     assert.equal(isReady(report({ missingPermissions: ["Manage Roles"] })), false);
+  });
+
+  it("is not ready when the token cannot read a third-party repository", () => {
+    // Nothing in Discord shows this: the feed simply never mentions the
+    // repository, which looks exactly like a repository that never releases.
+    const unreadable = { repository: "owner/repo", readable: false, reason: "Not Found" };
+    assert.equal(isReady(report({ externalRepositories: [unreadable] })), false);
+    assert.equal(
+      isReady(report({ externalRepositories: [{ ...unreadable, readable: true, reason: null }] })),
+      true,
+    );
   });
 });

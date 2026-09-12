@@ -17,6 +17,15 @@ export interface ReleaseSummary {
   author: { login: string; avatarUrl: string } | null;
 }
 
+/** Whether the token can read a configured third-party repository. */
+export interface ExternalRepoAccess {
+  /** The qualified `owner/name` form, as configured. */
+  repository: string;
+  readable: boolean;
+  /** Why not, when it cannot be read. */
+  reason: string | null;
+}
+
 export interface TopicRepository {
   fullName: string;
   description: string | null;
@@ -64,6 +73,10 @@ export class GitHubClient {
   private readonly sponsorsLogin: string;
   private readonly repos: string[];
   private readonly externalRepos: string[];
+  /** Third-party repositories the most recent listing could not read. */
+  private readonly externalFailures = new Set<string>();
+  /** Those already reported as unreadable, so a standing failure is said once. */
+  private readonly reportedUnreadable = new Set<string>();
   private readonly log = logger.child({ component: "github" });
 
   constructor(token: string, config: Pick<MergecordConfig, "github">) {
@@ -106,6 +119,17 @@ export class GitHubClient {
 
   get externalRepositories(): string[] {
     return [...this.externalRepos];
+  }
+
+  /**
+   * Third-party repositories the most recent release listing could not read.
+   *
+   * A repository that could not be read has not been seen, however many times
+   * it has been asked for: callers that record having seen a repository need
+   * to tell the two apart.
+   */
+  get unreadableExternalRepositories(): string[] {
+    return [...this.externalFailures];
   }
 
   /** The account whose GitHub Sponsors are tracked; defaults to the organization. */
@@ -312,17 +336,67 @@ export class GitHubClient {
 
     const releases: ReleaseSummary[] = [];
     settled.forEach((outcome, index) => {
+      const repository = this.externalRepos[index]!;
+
       if (outcome.status === "fulfilled") {
+        this.externalFailures.delete(repository);
+        if (this.reportedUnreadable.delete(repository)) {
+          this.log.info("Reading a third-party repository again", { repository });
+        }
         releases.push(...outcome.value);
-      } else {
-        this.log.warn("Listing third-party releases failed for one repository", {
-          repository: this.externalRepos[index],
-          error: outcome.reason instanceof Error ? outcome.reason.message : String(outcome.reason),
-        });
+        return;
       }
+
+      this.externalFailures.add(repository);
+
+      // A repository the token cannot reach fails identically on every poll,
+      // and a warning every fifteen minutes is a warning nobody reads. Say it
+      // once, at a level that carries, and again only if it clears and
+      // returns. Anything else may well be transient, so it stays a warning.
+      if (isUnreachable(outcome.reason)) {
+        if (!this.reportedUnreadable.has(repository)) {
+          this.reportedUnreadable.add(repository);
+          this.log.error(
+            "Cannot read a third-party repository, so its releases will never reach the feed. " +
+              "Third-party repositories have no webhook to fall back on: if the token cannot " +
+              "read them, nothing announces them. Check that GITHUB_TOKEN reaches outside the " +
+              "organization — a classic token with `repo` does; a fine-grained one scoped to " +
+              "the organization does not — or remove the repository from external_repositories.",
+            { repository, error: describe(outcome.reason) },
+          );
+        }
+        return;
+      }
+
+      this.log.warn("Listing third-party releases failed for one repository", {
+        repository,
+        error: describe(outcome.reason),
+      });
     });
 
     return releases.sort((a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0));
+  }
+
+  /**
+   * Whether the token can actually read each third-party repository.
+   *
+   * Asked live rather than reported from the last poll, because the answer is
+   * a property of the token rather than of anything this process remembers,
+   * and because the person asking is usually changing the token.
+   */
+  async checkExternalAccess(): Promise<ExternalRepoAccess[]> {
+    return Promise.all(
+      this.externalRepos.map(async (qualified) => {
+        const [owner, repo] = qualified.split("/");
+
+        try {
+          await this.rest.repos.get({ owner: owner!, repo: repo! });
+          return { repository: qualified, readable: true, reason: null };
+        } catch (error) {
+          return { repository: qualified, readable: false, reason: describe(error) };
+        }
+      }),
+    );
   }
 
   /** Most recent releases across every configured repository, newest first. */
@@ -609,7 +683,30 @@ function toReleaseSummary(
 }
 
 function isNotFound(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "status" in error && error.status === 404;
+  return statusOf(error) === 404;
+}
+
+function statusOf(error: unknown): number | null {
+  if (typeof error !== "object" || error === null || !("status" in error)) return null;
+  return typeof error.status === "number" ? error.status : null;
+}
+
+/**
+ * Whether a failed read will keep failing.
+ *
+ * A repository the token cannot see answers 404 rather than 403 — GitHub does
+ * not confirm the existence of anything you are not allowed to read — so the
+ * two are the same answer for this purpose, as is an outright rejected
+ * credential. Everything else (rate limits, 5xx, a dropped connection) is the
+ * kind of failure the next poll may well not have.
+ */
+export function isUnreachable(error: unknown): boolean {
+  const status = statusOf(error);
+  return status === 401 || status === 403 || status === 404;
+}
+
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /** How many pages of search results one recap query is willing to walk. */

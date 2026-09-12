@@ -526,6 +526,7 @@ What it needs depends on which features you turn on:
 | --- | --- |
 | Repositories, releases, issues, contributions | Contents: read, Metadata: read |
 | GitHub Sponsors | `read:org` + `read:user` on a **classic** token |
+| `github.external_repositories` | Read of repositories **outside** the organization |
 | Escalation (Discord → issue) | Issues: write |
 | Showcase and FAQ promotion | Contents: write, Pull requests: write |
 
@@ -537,6 +538,14 @@ Sponsors is the awkward one: the GraphQL sponsorship API wants a classic token
 with `read:org` and `read:user`. If `/sponsors` comes back empty while the collective shows
 backers, that scope is the first thing to check — the sync logs the failure and
 carries on rather than wiping stored sponsors.
+
+`external_repositories` is the other one to watch. A classic token with `repo`
+reads any public repository; a fine-grained token scoped to your organization
+cannot see outside it, and GitHub answers a repository you may not read with a
+404 rather than a refusal. Third-party repositories have no webhook to fall
+back on, so a token that cannot read one means its releases are never
+announced. `/setup` names any that cannot be read, and the bot logs each one
+once — on the first poll after it starts, and not again until it clears.
 
 ### 3. A GitHub OAuth app, for `/link github`
 
@@ -708,6 +717,23 @@ identity to evaluate.
 GitHub Sponsors needs a classic token with `read:org` and `read:user`. The sync logs the
 failure and deliberately leaves stored sponsors untouched, so an API problem
 never looks like everybody cancelling at once.
+
+**Third-party releases never appear in the feed.** Releases from
+`github.external_repositories` arrive only through the fifteen-minute poll —
+unlike the project's own, which also arrive by webhook — so anything that stops
+the poll reading a repository stops its releases entirely. Run `/setup`: it
+reports third-party repositories the token cannot read. The logs carry the same
+thing:
+
+```
+ERROR Cannot read a third-party repository, so its releases will never reach the feed repository=owner/name
+```
+
+If the repository reads fine, check `Seeded existing releases without
+announcing them` — a repository is silently caught up the first time it is
+seen, and if that line names the same repository on every start, the SQLite
+database is not surviving restarts and the volume is not mounted where
+`DATABASE_PATH` points.
 
 **Webhooks return 503.** `GITHUB_WEBHOOK_SECRET` is not set. Unverified
 deliveries are refused rather than trusted.
