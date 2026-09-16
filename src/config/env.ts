@@ -12,6 +12,8 @@ export interface Secrets {
   /** Public origin the OAuth callback is reachable at, e.g. https://bot.example.org */
   publicUrl: string | null;
   httpPort: number;
+  /** Interface the HTTP server binds. Unset = every interface (what a container needs). */
+  httpHost: string | null;
   databasePath: string;
   configPath: string;
   /** Null when documentation search is not configured. */
@@ -56,6 +58,7 @@ export function loadSecrets(env: NodeJS.ProcessEnv = process.env): Secrets {
     githubWebhookSecret: optional(env, "GITHUB_WEBHOOK_SECRET"),
     publicUrl: optional(env, "PUBLIC_URL")?.replace(/\/+$/, "") ?? null,
     httpPort,
+    httpHost: optional(env, "HOST") ?? null,
     databasePath: optional(env, "DATABASE_PATH") ?? "./mergecord.db",
     configPath: optional(env, "CONFIG_PATH") ?? "./config/mergecord.yml",
     gitbookToken: optional(env, "GITBOOK_TOKEN"),

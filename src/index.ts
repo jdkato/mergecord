@@ -90,9 +90,16 @@ async function main(): Promise<void> {
   });
 
   const server = createHttpServer({ ctx, webhookSecret: secrets.githubWebhookSecret });
-  server.listen(secrets.httpPort, () => {
-    log.info("HTTP server listening", { port: secrets.httpPort });
-  });
+  // HOST narrows the bind (e.g. 127.0.0.1 behind a reverse proxy on the same
+  // box). Unset keeps the container-friendly default of every interface.
+  const onListening = () => {
+    log.info("HTTP server listening", { port: secrets.httpPort, host: secrets.httpHost ?? "*" });
+  };
+  if (secrets.httpHost) {
+    server.listen(secrets.httpPort, secrets.httpHost, onListening);
+  } else {
+    server.listen(secrets.httpPort, onListening);
+  }
 
   if (!secrets.githubWebhookSecret) {
     log.warn(
