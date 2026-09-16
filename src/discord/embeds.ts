@@ -43,17 +43,53 @@ export function truncate(text: string, limit: number): string {
 
 
 /**
+ * A bare GitHub URL to a pull request, issue, commit, comparison or release
+ * tag — not one already serving as a link's target or wrapped in <>.
+ */
+const GITHUB_URL =
+  /(?<!\]\(|<)https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(pull|issues|commit|compare|releases\/tag)\/([^\s<>)\]]*[^\s<>)\].,;:!?])/g;
+
+/**
+ * The text GitHub itself would show for the URL: #115 for a pull request or
+ * issue in the release's own repository and owner/name#115 elsewhere, a short
+ * hash for a commit, the range for a comparison, the tag for a release.
+ */
+function prettyGitHubLink(name: string, kind: string, ref: string, fullName: string): string | null {
+  const here = name.toLowerCase() === fullName.toLowerCase();
+  switch (kind) {
+    case "pull":
+    case "issues": {
+      const number = /^(\d+)/.exec(ref)?.[1];
+      if (!number) return null;
+      return here ? `#${number}` : `${name}#${number}`;
+    }
+    case "commit": {
+      const sha = /^([0-9a-f]{7,40})\b/i.exec(ref)?.[1];
+      return sha ? `\`${sha.slice(0, 7)}\`` : null;
+    }
+    case "compare":
+      return here ? ref : `${name} ${ref}`;
+    case "releases/tag":
+      return here ? ref : `${name} ${ref}`;
+    default:
+      return null;
+  }
+}
+
+/**
  * GitHub renders issue references, @mentions and bare commit hashes as links
  * on its own site; Discord shows a release body as the raw text. This adds
  * the links — outside code, and only where the reference is unambiguous:
  * #123 anywhere, @user where it cannot be an email or part of a URL, hashes
- * only at the start of a changelog line.
+ * only at the start of a changelog line. Bare GitHub URLs to pull requests,
+ * issues, commits, comparisons and tags become the short form GitHub shows.
  *
  * `repository` may be qualified (owner/name), as third-party repositories
  * are; `owner` then goes unused.
  */
 export function linkifyReleaseNotes(body: string, owner: string, repository: string): string {
-  const repoUrl = `https://github.com/${repository.includes("/") ? repository : `${owner}/${repository}`}`;
+  const fullName = repository.includes("/") ? repository : `${owner}/${repository}`;
+  const repoUrl = `https://github.com/${fullName}`;
 
   // Odd segments are code (fenced or inline) and pass through untouched.
   return body
@@ -61,6 +97,10 @@ export function linkifyReleaseNotes(body: string, owner: string, repository: str
     .map((segment, index) => {
       if (index % 2 === 1) return segment;
       return segment
+        .replace(GITHUB_URL, (url: string, name: string, kind: string, ref: string) => {
+          const label = prettyGitHubLink(name, kind, ref, fullName);
+          return label ? `[${label}](${url})` : url;
+        })
         .replace(/(^|[\s(])#(\d+)\b/g, (_match, pre: string, num: string) => `${pre}[#${num}](${repoUrl}/issues/${num})`)
         // A login is alphanumerics and single hyphens, at most 39 long. An @
         // after a word character is an email; after / or [ it is inside a URL

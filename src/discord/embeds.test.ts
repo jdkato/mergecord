@@ -47,11 +47,36 @@ describe("linkifyReleaseNotes", () => {
   it("links @mentions, but not emails, URLs, or links already written", () => {
     assert.equal(
       linkifyReleaseNotes("Bring back features by @ChrisChinchilla in https://github.com/ChrisChinchilla/vale-vscode/pull/9", "vale-cli", "vale"),
-      "Bring back features by [@ChrisChinchilla](https://github.com/ChrisChinchilla) in https://github.com/ChrisChinchilla/vale-vscode/pull/9",
+      "Bring back features by [@ChrisChinchilla](https://github.com/ChrisChinchilla) in [ChrisChinchilla/vale-vscode#9](https://github.com/ChrisChinchilla/vale-vscode/pull/9)",
     );
     assert.equal(linkifyReleaseNotes("mail joe@example.org", "vale-cli", "vale"), "mail joe@example.org");
     assert.equal(linkifyReleaseNotes("see [@jdkato](https://x) and @@odd", "vale-cli", "vale"), "see [@jdkato](https://x) and @@odd");
     assert.equal(linkifyReleaseNotes("@a-b-c: hi", "vale-cli", "vale"), "[@a-b-c](https://github.com/a-b-c): hi");
+  });
+
+  it("shortens bare GitHub URLs the way GitHub renders them", () => {
+    const repo = "ChrisChinchilla/vale-vscode";
+    assert.equal(
+      linkifyReleaseNotes("by @jdkato in https://github.com/ChrisChinchilla/vale-vscode/pull/115", "vale-cli", repo),
+      "by [@jdkato](https://github.com/jdkato) in [#115](https://github.com/ChrisChinchilla/vale-vscode/pull/115)",
+    );
+    assert.equal(
+      linkifyReleaseNotes("**Full Changelog**: https://github.com/ChrisChinchilla/vale-vscode/compare/v1.1.0...v1.1.1", "vale-cli", repo),
+      "**Full Changelog**: [v1.1.0...v1.1.1](https://github.com/ChrisChinchilla/vale-vscode/compare/v1.1.0...v1.1.1)",
+    );
+    assert.equal(
+      linkifyReleaseNotes("see https://github.com/vale-cli/vale/issues/12, then https://github.com/vale-cli/vale/commit/405a7dab9.", "vale-cli", repo),
+      "see [vale-cli/vale#12](https://github.com/vale-cli/vale/issues/12), then [`405a7da`](https://github.com/vale-cli/vale/commit/405a7dab9).",
+    );
+    assert.equal(
+      linkifyReleaseNotes("needs https://github.com/vale-cli/vale/releases/tag/v3.21.0", "vale-cli", "vale"),
+      "needs [v3.21.0](https://github.com/vale-cli/vale/releases/tag/v3.21.0)",
+    );
+  });
+
+  it("leaves URLs that are already link targets, wrapped, or not references", () => {
+    const written = "[this](https://github.com/vale-cli/vale/pull/1) <https://github.com/vale-cli/vale/pull/2> https://github.com/vale-cli/vale/tree/main";
+    assert.equal(linkifyReleaseNotes(written, "vale-cli", "vale"), written);
   });
 
   it("resolves references against a qualified third-party repository", () => {
