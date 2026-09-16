@@ -305,8 +305,8 @@ export class GitHubClient {
     const settled = await Promise.allSettled(
       this.externalRepos.map(async (qualified) => {
         const [owner, repo] = qualified.split("/");
-        const { data } = await this.rest.repos.listReleases({ owner: owner!, repo: repo!, per_page: perRepo });
-        return data.map((release) => toReleaseSummary(qualified, release));
+        const { data } = await this.rest.repos.listReleases({ owner: owner!, repo: repo!, per_page: releasePage(perRepo) });
+        return recentPublished(data.map((release) => toReleaseSummary(qualified, release)), perRepo);
       }),
     );
 
@@ -331,9 +331,9 @@ export class GitHubClient {
       const { data } = await this.rest.repos.listReleases({
         owner: this.org,
         repo,
-        per_page: perRepo,
+        per_page: releasePage(perRepo),
       });
-      return data.map((release) => toReleaseSummary(repo, release));
+      return recentPublished(data.map((release) => toReleaseSummary(repo, release)), perRepo);
     });
 
     return releases.sort((a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0));
@@ -578,6 +578,21 @@ export class GitHubClient {
   async graphqlQuery<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
     return this.gql<T>(query, variables);
   }
+}
+
+/**
+ * How many releases to ask GitHub for when the caller wants `wanted` recent
+ * published ones. GitHub lists drafts ahead of everything published, and a
+ * token with push access sees them, so a repository carrying a few forgotten
+ * drafts would otherwise fill a short page with nothing announceable.
+ */
+export function releasePage(wanted: number): number {
+  return Math.min(100, Math.max(wanted, 30));
+}
+
+/** The `limit` most recent published releases, in the order GitHub gave them. */
+export function recentPublished<T extends { draft: boolean }>(releases: T[], limit: number): T[] {
+  return releases.filter((release) => !release.draft).slice(0, limit);
 }
 
 function toReleaseSummary(
