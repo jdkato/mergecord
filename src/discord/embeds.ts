@@ -43,13 +43,17 @@ export function truncate(text: string, limit: number): string {
 
 
 /**
- * GitHub renders issue references and bare commit hashes as links on its own
- * site; Discord shows a release body as the raw text. This adds the links —
- * outside code, and only where the reference is unambiguous: #123 anywhere,
- * hashes only at the start of a changelog line.
+ * GitHub renders issue references, @mentions and bare commit hashes as links
+ * on its own site; Discord shows a release body as the raw text. This adds
+ * the links — outside code, and only where the reference is unambiguous:
+ * #123 anywhere, @user where it cannot be an email or part of a URL, hashes
+ * only at the start of a changelog line.
+ *
+ * `repository` may be qualified (owner/name), as third-party repositories
+ * are; `owner` then goes unused.
  */
 export function linkifyReleaseNotes(body: string, owner: string, repository: string): string {
-  const repoUrl = `https://github.com/${owner}/${repository}`;
+  const repoUrl = `https://github.com/${repository.includes("/") ? repository : `${owner}/${repository}`}`;
 
   // Odd segments are code (fenced or inline) and pass through untouched.
   return body
@@ -58,6 +62,13 @@ export function linkifyReleaseNotes(body: string, owner: string, repository: str
       if (index % 2 === 1) return segment;
       return segment
         .replace(/(^|[\s(])#(\d+)\b/g, (_match, pre: string, num: string) => `${pre}[#${num}](${repoUrl}/issues/${num})`)
+        // A login is alphanumerics and single hyphens, at most 39 long. An @
+        // after a word character is an email; after / or [ it is inside a URL
+        // or a link already written.
+        .replace(
+          /(^|[^\w/\[@])@([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})\b/g,
+          (_match, pre: string, login: string) => `${pre}[@${login}](https://github.com/${login})`,
+        )
         .replace(/^([ \t]*[-*]?[ \t]*)([0-9a-f]{7,40})\b/gm, (match, pre: string, sha: string) =>
           // Hex-looking words exist; a real hash has at least one digit.
           /\d/.test(sha) ? `${pre}[\`${sha.slice(0, 7)}\`](${repoUrl}/commit/${sha})` : match,
@@ -182,7 +193,10 @@ function contributorReference(contributor: { login: string; mention: string | nu
  */
 export function externalReleaseView(config: MergecordConfig, release: ReleaseSummary): ContainerBuilder {
   const lines = [`## 🧩 [${truncate(releaseTitle(release), 200)}](${release.htmlUrl})`];
-  if (release.body?.trim()) lines.push(truncate(release.body.trim(), 600));
+  if (release.body?.trim()) {
+    const body = linkifyReleaseNotes(release.body.trim(), config.github.organization, release.repository);
+    lines.push(truncate(body, 600));
+  }
 
   const footer = [
     release.author ? `by [${release.author.login}](https://github.com/${release.author.login})` : null,

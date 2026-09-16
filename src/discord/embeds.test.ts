@@ -44,6 +44,23 @@ describe("linkifyReleaseNotes", () => {
     assert.equal(linkifyReleaseNotes("deadbeef cafe", "vale-cli", "vale"), "deadbeef cafe");
   });
 
+  it("links @mentions, but not emails, URLs, or links already written", () => {
+    assert.equal(
+      linkifyReleaseNotes("Bring back features by @ChrisChinchilla in https://github.com/ChrisChinchilla/vale-vscode/pull/9", "vale-cli", "vale"),
+      "Bring back features by [@ChrisChinchilla](https://github.com/ChrisChinchilla) in https://github.com/ChrisChinchilla/vale-vscode/pull/9",
+    );
+    assert.equal(linkifyReleaseNotes("mail joe@example.org", "vale-cli", "vale"), "mail joe@example.org");
+    assert.equal(linkifyReleaseNotes("see [@jdkato](https://x) and @@odd", "vale-cli", "vale"), "see [@jdkato](https://x) and @@odd");
+    assert.equal(linkifyReleaseNotes("@a-b-c: hi", "vale-cli", "vale"), "[@a-b-c](https://github.com/a-b-c): hi");
+  });
+
+  it("resolves references against a qualified third-party repository", () => {
+    assert.equal(
+      linkifyReleaseNotes("fixes #9", "vale-cli", "ChrisChinchilla/vale-vscode"),
+      "fixes [#9](https://github.com/ChrisChinchilla/vale-vscode/issues/9)",
+    );
+  });
+
   it("does not link mid-sentence hex or anchors", () => {
     assert.equal(
       linkifyReleaseNotes("see color #ff0000 maybe", "vale-cli", "vale"),
