@@ -64,12 +64,44 @@ export function parseConfig(source: string, env: NodeJS.ProcessEnv = process.env
   return normalize(result.data);
 }
 
-export async function loadConfig(path: string, env: NodeJS.ProcessEnv = process.env): Promise<MergecordConfig> {
-  let source: string;
-  try {
-    source = await readFile(path, "utf8");
-  } catch (cause) {
-    throw new ConfigError(`Could not read config file at ${path}: ${(cause as Error).message}`);
+/**
+ * Reads the configuration from a file, or from a URL when `path` is one.
+ *
+ * A project that keeps its configuration in its own repository can point
+ * CONFIG_PATH at the raw file there and skip copying it to the server; the
+ * bot reads it once at startup, like a file, so a bad edit still fails at
+ * the next restart rather than mid-run.
+ */
+export async function loadConfig(
+  path: string,
+  env: NodeJS.ProcessEnv = process.env,
+  fetchImpl: typeof fetch = fetch,
+): Promise<MergecordConfig> {
+  return parseConfig(await readSource(path, fetchImpl), env);
+}
+
+const URL_PATTERN = /^https?:\/\//i;
+
+async function readSource(path: string, fetchImpl: typeof fetch): Promise<string> {
+  if (!URL_PATTERN.test(path)) {
+    try {
+      return await readFile(path, "utf8");
+    } catch (cause) {
+      throw new ConfigError(`Could not read config file at ${path}: ${(cause as Error).message}`);
+    }
   }
-  return parseConfig(source, env);
+
+  let response: Response;
+  try {
+    response = await fetchImpl(path, {
+      headers: { accept: "application/yaml, text/yaml, text/plain" },
+      signal: AbortSignal.timeout(15_000),
+    });
+  } catch (cause) {
+    throw new ConfigError(`Could not fetch config from ${path}: ${(cause as Error).message}`);
+  }
+  if (!response.ok) {
+    throw new ConfigError(`Could not fetch config from ${path}: ${response.status} ${response.statusText}`);
+  }
+  return response.text();
 }

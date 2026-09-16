@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { interpolate, parseConfig } from "./load.js";
+import { interpolate, parseConfig, loadConfig } from "./load.js";
 import { ConfigError } from "./schema.js";
 
 const MINIMAL = `
@@ -561,5 +561,46 @@ describe("the shipped example config", () => {
         `expected a missing ${variable} to be reported by name`,
       );
     }
+  });
+});
+
+describe("loadConfig", () => {
+  const minimal = `
+project:
+  name: Vale
+github:
+  organization: vale-cli
+  repositories:
+    - vale
+discord:
+  guild_id: "1"
+`;
+  const fakeFetch = (status: number, body = minimal): typeof fetch =>
+    (async (url: string | URL | Request) => {
+      assert.equal(String(url), "https://example.org/mergecord.yml");
+      return new Response(body, { status, statusText: status === 200 ? "OK" : "Not Found" });
+    }) as typeof fetch;
+
+  it("reads a URL once at startup", async () => {
+    const config = await loadConfig("https://example.org/mergecord.yml", {}, fakeFetch(200));
+    assert.equal(config.project.name, "Vale");
+  });
+
+  it("names the URL when the fetch is refused", async () => {
+    await assert.rejects(loadConfig("https://example.org/mergecord.yml", {}, fakeFetch(404)), /404 Not Found/);
+  });
+
+  it("names the URL when the fetch fails outright", async () => {
+    const failing = (async () => {
+      throw new Error("ECONNREFUSED");
+    }) as typeof fetch;
+    await assert.rejects(loadConfig("https://example.org/mergecord.yml", {}, failing), /ECONNREFUSED/);
+  });
+
+  it("still reads a file path, and never fetches for one", async () => {
+    const neverFetch = (async () => {
+      throw new Error("fetched a file path");
+    }) as typeof fetch;
+    await assert.rejects(loadConfig("./does-not-exist.yml", {}, neverFetch), /Could not read config file/);
   });
 });
