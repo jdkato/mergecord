@@ -562,7 +562,10 @@ The walkthrough covers first setup. Three things about it are worth stating
 once rather than in passing:
 
 - **`config/mergecord.yml` is meant to be committed.** It holds no secrets, and
-  version-controlling it is the point. `.env` is not, and is gitignored.
+  version-controlling it is the point. `.env` is not, and is gitignored. It
+  need not live in this repository: a project can keep it alongside the data
+  files the bot reads from its own repository and point `CONFIG_PATH` at a
+  copy, which is what Vale does with `.github/mergecord.yml` in vale.sh.
 - **Two starting templates ship.** `mergecord.minimal.yml` is what the
   walkthrough uses — the smallest thing that runs.
   `mergecord.example.yml` has every option with comments, to copy blocks from.
