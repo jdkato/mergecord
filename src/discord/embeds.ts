@@ -137,8 +137,10 @@ export function releaseEmbed(config: MergecordConfig, release: ReleaseSummary): 
     .setURL(release.htmlUrl)
     .setFooter({ text: release.prerelease ? `${config.project.name} · prerelease` : config.project.name });
 
-  if (release.body?.trim()) {
-    const body = linkifyReleaseNotes(release.body.trim(), config.github.organization, release.repository);
+  const { image, rest } = leadingImage(release.body?.trim() ?? "");
+  if (image) embed.setImage(image.url);
+  if (rest) {
+    const body = linkifyReleaseNotes(rest, config.github.organization, release.repository);
     embed.setDescription(truncate(body, DESCRIPTION_LIMIT));
   }
   if (release.publishedAt) embed.setTimestamp(release.publishedAt);
@@ -188,6 +190,17 @@ function githubAvatar(login: string): string {
 }
 
 /** The announcement form of a release; /releases replies keep the embed. */
+/**
+ * A Markdown image at the very start of release notes, such as a blog post's
+ * banner. Discord does not render Markdown images, so the card shows it as
+ * media instead.
+ */
+export function leadingImage(body: string): { image: { url: string; alt: string } | null; rest: string } {
+  const match = /^!\[([^\]]*)\]\((https:\/\/[^\s)]+)\)\s*/.exec(body);
+  if (!match) return { image: null, rest: body };
+  return { image: { alt: match[1]!.trim(), url: match[2]! }, rest: body.slice(match[0].length).trim() };
+}
+
 export function releaseView(config: MergecordConfig, release: ReleaseSummary): ContainerBuilder {
   const title = releaseTitle(release);
 
@@ -195,8 +208,14 @@ export function releaseView(config: MergecordConfig, release: ReleaseSummary): C
   container.addTextDisplayComponents(
     new TextDisplayBuilder().setContent(`## [${truncate(title, 200)}](${release.htmlUrl})`),
   );
-  if (release.body?.trim()) {
-    const body = linkifyReleaseNotes(release.body.trim(), config.github.organization, release.repository);
+  const { image, rest } = leadingImage(release.body?.trim() ?? "");
+  if (image) {
+    const item = new MediaGalleryItemBuilder().setURL(image.url);
+    if (image.alt) item.setDescription(truncate(image.alt, 1024));
+    container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(item));
+  }
+  if (rest) {
+    const body = linkifyReleaseNotes(rest, config.github.organization, release.repository);
     // V2 shares a 4000-character budget across the whole message.
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(truncate(body, 3200)));
   }

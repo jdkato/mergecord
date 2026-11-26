@@ -255,6 +255,9 @@ styles:
 blog:
   feed_url: https://vale.sh/blog/rss.xml
   # channel: blog
+  # Posts in these feed categories are not announced: a release post is
+  # already linked from its release card.
+  skip_categories: [Releases]
 
 # Optional. Enables /docs, which searches the project documentation from
 # Discord. Requires GITBOOK_TOKEN. Remove this block to drop the command.

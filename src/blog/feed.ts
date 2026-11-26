@@ -16,6 +16,8 @@ export interface BlogPost {
   publishedAt: Date | null;
   /** The post's banner, when the feed carries one. */
   imageUrl: string | null;
+  /** The item's `<category>` labels, in feed order. */
+  categories: string[];
 }
 
 const ENTITIES: Record<string, string> = {
@@ -77,6 +79,16 @@ function imageOf(item: string): string | null {
   return null;
 }
 
+/** Every `<category>` label on the item, entities decoded. */
+function categoriesOf(item: string): string[] {
+  const labels: string[] = [];
+  for (const [, raw] of item.matchAll(/<category(?:\s[^>]*)?>([\s\S]*?)<\/category>/gi)) {
+    const label = field(`<category>${raw}</category>`, "category");
+    if (label) labels.push(label);
+  }
+  return labels;
+}
+
 /**
  * Reads every announceable item out of a feed document.
  *
@@ -102,6 +114,7 @@ export function parseFeed(xml: string): BlogPost[] {
       description: field(item!, "description"),
       publishedAt: parsed && !Number.isNaN(parsed.getTime()) ? parsed : null,
       imageUrl: imageOf(item!),
+      categories: categoriesOf(item!),
     });
   }
 

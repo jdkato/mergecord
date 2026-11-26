@@ -6,9 +6,12 @@ import { selectSpotlight, summarizeSponsors } from "../sponsors/service.js";
 import type { SponsorshipRecord } from "../store/types.js";
 import {
   blogPostView,
+  leadingImage,
   linkifyReleaseNotes,
   parseWelcome,
+  releaseEmbed,
   releaseTitle,
+  releaseView,
   sponsorsEmbed,
   waveLabel,
   welcomeView,
@@ -327,5 +330,69 @@ ${extra}
         "Support Vale: [GitHub Sponsors](https://github.com/sponsors/vale-cli)",
     );
     assert.equal(embed.fields, undefined);
+  });
+});
+
+describe("leadingImage", () => {
+  it("lifts an image that opens the notes and leaves the rest", () => {
+    assert.deepEqual(leadingImage("![The banner.](https://vale.sh/blog/og/v.png)\n\n### [Post](https://vale.sh/blog/v)"), {
+      image: { alt: "The banner.", url: "https://vale.sh/blog/og/v.png" },
+      rest: "### [Post](https://vale.sh/blog/v)",
+    });
+  });
+
+  it("leaves notes alone when the image is not first or not https", () => {
+    const later = "## Changelog\n![x](https://x/y.png)";
+    assert.deepEqual(leadingImage(later), { image: null, rest: later });
+    assert.equal(leadingImage("![x](http://x/y.png)").image, null);
+  });
+});
+
+describe("releaseView", () => {
+  const config = parseConfig(
+    `
+project:
+  name: Vale
+github:
+  organization: vale-cli
+  repositories:
+    - vale
+discord:
+  guild_id: "1"
+`,
+    {},
+  );
+  const release = {
+    repository: "vale",
+    tagName: "v3.29.0",
+    name: "v3.29.0",
+    htmlUrl: "https://github.com/vale-cli/vale/releases/tag/v3.29.0",
+    prerelease: false,
+    author: null,
+    publishedAt: null,
+  } as unknown as Parameters<typeof releaseView>[1];
+  const types = (view: ReturnType<typeof releaseView>): number[] =>
+    (view.toJSON().components as { type: number }[]).map((c) => c.type);
+
+  it("shows a leading image as media under the title, not as Markdown", () => {
+    const view = releaseView(config, {
+      ...release,
+      body: "![The banner.](https://vale.sh/blog/og/v.png)\n\n### [Post](https://vale.sh/blog/v)\n\n## Changelog",
+    });
+    assert.deepEqual(types(view), [10, 12, 10, 14, 10]);
+    const json = JSON.stringify(view.toJSON());
+    assert.match(json, /blog\/og\/v\.png/);
+    assert.match(json, /The banner\./);
+    assert.doesNotMatch(json, /!\[/);
+  });
+
+  it("sets a leading image as the embed image too", () => {
+    const embed = releaseEmbed(config, { ...release, body: "![b](https://vale.sh/blog/og/v.png)\n\nNotes." }).toJSON();
+    assert.equal(embed.image?.url, "https://vale.sh/blog/og/v.png");
+    assert.equal(embed.description, "Notes.");
+  });
+
+  it("is unchanged for notes without one", () => {
+    assert.deepEqual(types(releaseView(config, { ...release, body: "## Changelog" })), [10, 10, 14, 10]);
   });
 });

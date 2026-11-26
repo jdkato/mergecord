@@ -43,9 +43,12 @@ export async function sweepBlog(ctx: BotContext, load: (url: string) => Promise<
     (a, b) => (a.publishedAt?.getTime() ?? 0) - (b.publishedAt?.getTime() ?? 0),
   );
 
+  const skip = new Set(settings.skipCategories.map((c) => c.toLowerCase()));
+
   for (const post of ordered) {
     const isNew = await ctx.store.markBlogPostSeen(post.guid);
     if (!isNew || seeding) continue;
+    if (post.categories.some((c) => skip.has(c.toLowerCase()))) continue;
 
     try {
       if (await announcePost(ctx, post)) {

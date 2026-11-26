@@ -31,6 +31,7 @@ const post = (slug: string, date: string): BlogPost => ({
   description: null,
   publishedAt: new Date(date),
   imageUrl: null,
+  categories: [],
 });
 
 let store: SqliteStore;
@@ -98,6 +99,20 @@ describe("sweepBlog", () => {
 
     ctx.client = fakeClient("project-feed") as unknown as BotContext["client"];
     assert.deepEqual(await sweepBlog(ctx, async () => [post("voices", "2026-04-01")]), { total: 1, announced: 1 });
+  });
+
+  it("skips a post in a configured category, and never announces it later", async () => {
+    ctx.config = parseConfig(`${CONFIG}  skip_categories: [releases]\n`, {});
+    await sweepBlog(ctx, async () => []);
+
+    const release = { ...post("vale-3-29", "2026-11-26"), categories: ["Releases"] };
+    assert.deepEqual(await sweepBlog(ctx, async () => [release, post("voices", "2026-04-01")]), { total: 2, announced: 1 });
+    assert.equal(sent.length, 1);
+    assert.match(sent[0] ?? "", /voices/);
+
+    ctx.config = parseConfig(CONFIG, {});
+    await sweepBlog(ctx, async () => [release]);
+    assert.equal(sent.length, 1);
   });
 
   it("does nothing when the blog is not configured", async () => {

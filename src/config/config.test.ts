@@ -98,13 +98,18 @@ describe("the blog block", () => {
     assert.equal(parseConfig(MINIMAL, {}).blog, undefined);
 
     const config = parseConfig(`${MINIMAL}\nblog:\n  feed_url: https://vale.sh/blog/rss.xml\n`, {});
-    assert.deepEqual(config.blog, { feedUrl: "https://vale.sh/blog/rss.xml", channel: null });
+    assert.deepEqual(config.blog, { feedUrl: "https://vale.sh/blog/rss.xml", channel: null, skipCategories: [] });
     assert.equal(config.schedule.blogMs, 60 * 60 * 1000);
   });
 
   it("carries a dedicated channel when one is named", () => {
     const config = parseConfig(`${MINIMAL}\nblog:\n  feed_url: https://vale.sh/blog/rss.xml\n  channel: blog\n`, {});
     assert.equal(config.blog?.channel, "blog");
+  });
+
+  it("carries the categories to skip", () => {
+    const config = parseConfig(`${MINIMAL}\nblog:\n  feed_url: https://vale.sh/blog/rss.xml\n  skip_categories: [Releases]\n`, {});
+    assert.deepEqual(config.blog?.skipCategories, ["Releases"]);
   });
 
   it("rejects a feed URL that is not a URL", () => {

@@ -14,6 +14,8 @@ const FEED = `<?xml version="1.0" encoding="UTF-8"?>
 			<guid isPermaLink="true">https://vale.sh/blog/openapi</guid>
 			<description>Lint the prose in a structured file, with errors at their exact location.</description>
 			<pubDate>Fri, 13 Mar 2026 00:00:00 GMT</pubDate>
+			<category domain="https://vale.sh/blog/tags/formats">Formats</category>
+			<category domain="https://vale.sh/blog/tags/releases">Releases &amp; notes</category>
 			<media:content url="https://vale.sh/blog/og/openapi.png" type="image/png" medium="image">
 				<media:description type="plain">An OpenAPI file with an alert at its exact line.</media:description>
 			</media:content>
@@ -42,6 +44,11 @@ describe("parseFeed", () => {
     assert.equal(post?.description, "Lint the prose in a structured file, with errors at their exact location.");
     assert.equal(post?.publishedAt?.toISOString(), "2026-03-13T00:00:00.000Z");
     assert.equal(post?.imageUrl, "https://vale.sh/blog/og/openapi.png");
+  });
+
+  it("reads every category label, and none when the item has none", () => {
+    assert.deepEqual(posts[0]?.categories, ["Formats", "Releases & notes"]);
+    assert.deepEqual(posts[1]?.categories, []);
   });
 
   it("takes an image from a thumbnail or an image enclosure, and ignores other media", () => {

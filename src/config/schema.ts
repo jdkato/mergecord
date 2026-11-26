@@ -302,6 +302,11 @@ export const configSchema = z.object({
       feed_url: z.string().url(),
       /** Defaults to the project feed channel. */
       channel: z.string().min(1).optional(),
+      /**
+       * Posts carrying any of these feed categories are not announced, such
+       * as release posts the release card already links. Case-insensitive.
+       */
+      skip_categories: z.array(z.string().min(1)).default([]),
     })
     .optional(),
 
@@ -451,7 +456,7 @@ export interface MergecordConfig {
   gitbook?: { spaceId: string; siteUrl: string | null };
   algolia?: { appId: string; searchKey: string; index: string };
   styles?: { githubTopic: string };
-  blog?: { feedUrl: string; channel: string | null };
+  blog?: { feedUrl: string; channel: string | null; skipCategories: string[] };
   escalation: {
     /** Null when no default is configured and the project has several repos. */
     defaultRepository: string | null;
@@ -744,7 +749,11 @@ export function normalize(raw: RawConfig): MergecordConfig {
   }
 
   if (raw.blog) {
-    config.blog = { feedUrl: raw.blog.feed_url, channel: raw.blog.channel ?? null };
+    config.blog = {
+      feedUrl: raw.blog.feed_url,
+      channel: raw.blog.channel ?? null,
+      skipCategories: raw.blog.skip_categories,
+    };
   }
 
   return config;
