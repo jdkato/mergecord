@@ -1,0 +1,38 @@
+name: Bug report
+description: Something isn't working as documented.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Relevant log output, ideally with `LOG_LEVEL=debug`. **Remove tokens and secrets first.**
+      render: text
+  - type: textarea
+    id: config
+    attributes:
+      label: Configuration
+      description: The relevant part of `config/mergecord.yml`, if it matters.
+      render: yaml
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Image tag or commit you're running.
+    validations:
+      required: true
+  - type: dropdown
+    id: deploy
+    attributes:
+      label: How are you running it?
+      options:
+        - Container image (ghcr.io)
+        - Built from source
+        - Other

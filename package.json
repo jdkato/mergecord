@@ -3,6 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "description": "GitHub-native community management for open-source Discord servers",
+  "license": "MIT",
+  "author": "Joseph Kato",
+  "homepage": "https://github.com/jdkato/mergecord#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jdkato/mergecord.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jdkato/mergecord/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=22"

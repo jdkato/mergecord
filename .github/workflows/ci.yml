@@ -28,19 +28,14 @@ jobs:
       - name: Test
         run: npm test
 
-      # Catches a Dockerfile that no longer builds without waiting for a tag.
+      # Catches a Dockerfile that no longer builds without waiting for a tag,
+      # on pull requests as well as on main.
       #
-      # Only on main: this repository is private, so Actions minutes are
-      # metered, and a container build is by far the most expensive step here.
-      # A Dockerfile broken in a pull request is still caught before any
-      # release, which is what matters.
       # The GHA cache backend needs the docker-container driver; the
       # runner's default docker driver cannot export cache.
       - uses: docker/setup-buildx-action@v3
-        if: github.event_name == 'push'
 
       - name: Build the image
-        if: github.event_name == 'push'
         uses: docker/build-push-action@v6
         with:
           context: .

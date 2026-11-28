@@ -745,3 +745,12 @@ deployment turned Discussions off and uses Discord for that conversation
 instead, which is the arrangement this bot is built around: GitHub stays the
 source of truth for development, and Discord is where the discussion happens.
 Escalation is the path from one to the other.
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md)
+for setup, and [SECURITY.md](SECURITY.md) to report a vulnerability privately.
+
+## License
+
+[MIT](LICENSE)
