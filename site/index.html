@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mergecord — GitHub, live in your Discord</title>
+<meta name="description" content="GitHub-native community management for open-source Discord servers. Contributor and sponsor roles, release announcements, and issue escalation, all driven by GitHub.">
+<meta property="og:title" content="Mergecord">
+<meta property="og:description" content="GitHub, live in your Discord. Community management for open-source Discord servers.">
+<meta property="og:image" content="https://jdkato.github.io/mergecord/assets/banner.png">
+<meta property="og:url" content="https://jdkato.github.io/mergecord/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#060807">
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+  :root {
+    color-scheme: dark;
+    --ink: #060807;
+    --ink-2: #0a0d0b;
+    --panel: #0f1411;
+    --line: #1c2b21;
+    --line-2: #263a2d;
+    --text: #d8e6dc;
+    --muted: #8a9a90;
+    --faint: #4a5950;
+    --green: #34d370;
+    --green-dim: #1f8a4a;
+    --discord: #313338;
+    --discord-2: #2b2d31;
+    --discord-text: #dbdee1;
+    --discord-muted: #949ba4;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --wrap: 1120px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--ink);
+    color: var(--text);
+    font: 16px/1.6 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--green); text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  code, pre, .mono { font-family: var(--mono); }
+  .wrap { max-width: var(--wrap); margin: 0 auto; padding-inline: 24px; }
+  :focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+
+  /* Nav */
+  header.nav {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--ink) 85%, transparent);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .nav .wrap { display: flex; align-items: center; gap: 24px; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font: 700 18px var(--mono); }
+  .brand:hover { text-decoration: none; }
+  .brand svg { width: 26px; height: 26px; }
+  .nav nav { margin-left: auto; display: flex; gap: 22px; font: 14px var(--mono); }
+  .nav nav a { color: var(--muted); }
+  .nav nav a:hover { color: var(--text); text-decoration: none; }
+  .nav nav a.gh { color: var(--text); }
+
+  /* Hero */
+  .hero { padding-block: 88px 72px; border-bottom: 1px solid var(--line); }
+  .hero .wrap { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; }
+  .eyebrow { font: 500 13px var(--mono); color: var(--green); letter-spacing: .04em; margin: 0 0 18px; }
+  .eyebrow::before { content: "$ "; color: var(--faint); }
+  h1 {
+    font: 700 clamp(36px, 5.2vw, 58px)/1.06 var(--mono);
+    letter-spacing: -0.02em; margin: 0 0 22px;
+  }
+  h1 .cursor { display: inline-block; width: .5em; height: .9em; background: var(--green); vertical-align: -0.08em; margin-left: .08em; animation: blink 1.1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { h1 .cursor { animation: none; } html { scroll-behavior: auto; } }
+  .lede { font-size: 19px; color: var(--muted); max-width: 34em; margin: 0 0 32px; }
+  .lede strong { color: var(--text); font-weight: 600; }
+  .ctas { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    font: 500 14px var(--mono); padding: 12px 18px; border-radius: 6px;
+    border: 1px solid var(--line-2); color: var(--text); background: var(--panel);
+  }
+  .btn:hover { text-decoration: none; border-color: var(--green-dim); }
+  .btn.primary { background: var(--green); color: #04120a; border-color: var(--green); }
+  .btn.primary:hover { background: #4be083; }
+
+  /* Discord mock */
+  .discord {
+    background: var(--discord); border-radius: 10px; overflow: hidden;
+    box-shadow: 0 0 0 1px #ffffff0d, 0 30px 80px -20px #000, 0 0 120px -40px #34d37055;
+    font: 15px/1.375 var(--sans); color: var(--discord-text);
+  }
+  .discord .bar {
+    display: flex; align-items: center; gap: 8px; padding: 12px 16px;
+    background: var(--discord); border-bottom: 1px solid #1f2023; font-weight: 600;
+  }
+  .discord .bar .hash { color: var(--discord-muted); font-size: 20px; font-weight: 400; line-height: 1; }
+  .discord .bar .topic { color: var(--discord-muted); font-weight: 400; font-size: 13px; border-left: 1px solid #3f4147; padding-left: 10px; margin-left: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .msgs { padding: 8px 0 14px; }
+  .msg { display: grid; grid-template-columns: 40px 1fr; gap: 14px; padding: 8px 16px; }
+  .msg + .msg { margin-top: 2px; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--ink-2); display: grid; place-items: center; }
+  .avatar svg { width: 24px; height: 24px; }
+  .who { display: flex; align-items: baseline; gap: 6px; margin-bottom: 2px; }
+  .who b { font-weight: 600; color: #fff; }
+  .tag { font-size: 10px; font-weight: 600; background: #5865f2; color: #fff; border-radius: 3px; padding: 1px 4px; text-transform: uppercase; position: relative; top: -1px; }
+  .when { font-size: 12px; color: var(--discord-muted); }
+  .embed {
+    margin-top: 6px; background: var(--discord-2); border-left: 4px solid var(--green);
+    border-radius: 4px; padding: 10px 14px 12px; max-width: 440px;
+  }
+  .embed.pink { border-left-color: #eb459e; }
+  .embed .t { font-weight: 600; color: #00a8fc; }
+  .embed p { margin: 6px 0 0; font-size: 14px; }
+  .embed ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; }
+  .embed code { font-size: 12.5px; background: #1e1f22; padding: 1px 4px; border-radius: 3px; }
+  .role { display: inline-block; font-size: 13px; font-weight: 500; padding: 0 6px; border-radius: 3px; }
+  .role.green { color: #57f287; background: #57f2871f; }
+  .role.pink { color: #eb459e; background: #eb459e1f; }
+  .mention { color: #c9cdfb; background: #5865f24d; border-radius: 3px; padding: 0 2px; font-weight: 500; }
+  .thread { margin-top: 8px; font-size: 13px; color: var(--discord-muted); display: flex; align-items: center; gap: 6px; }
+  .thread b { color: #fff; font-weight: 600; }
+
+  /* Sections */
+  section { padding-block: 88px; border-bottom: 1px solid var(--line); }
+  .sec-head { margin-bottom: 44px; max-width: 46em; }
+  .label { font: 500 13px var(--mono); color: var(--green); margin: 0 0 10px; }
+  h2 { font: 700 clamp(26px, 3.4vw, 36px)/1.15 var(--mono); letter-spacing: -0.015em; margin: 0 0 14px; }
+  .sec-head p { color: var(--muted); font-size: 17px; margin: 0; }
+
+  /* Principles */
+  .principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .principles > div { background: var(--ink-2); padding: 28px; }
+  .principles h3 { font: 600 16px var(--mono); margin: 0 0 8px; color: var(--text); }
+  .principles p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  /* Features */
+  .groups { display: grid; gap: 56px; }
+  .group-title { display: flex; align-items: center; gap: 12px; font: 600 15px var(--mono); color: var(--text); margin: 0 0 18px; }
+  .group-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .group-title .n { color: var(--faint); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 22px; }
+  .card h4 { font: 600 15px var(--mono); margin: 0 0 8px; color: var(--text); }
+  .card h4::before { content: "▪ "; color: var(--green); }
+  .card p { margin: 0; color: var(--muted); font-size: 14.5px; }
+
+  /* Commands */
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; min-width: 560px; }
+  th, td { text-align: left; padding: 12px 18px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font: 500 12px var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--faint); background: var(--ink-2); }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { white-space: nowrap; }
+  td code { color: var(--green); font-size: 14px; }
+  td.who-col { color: var(--muted); font: 13px var(--mono); white-space: nowrap; }
+  .apps { margin-top: 20px; color: var(--muted); font-size: 15px; }
+  .apps b { color: var(--text); font-weight: 600; }
+
+  /* Quickstart */
+  .hero .wrap > *, .qs > * { min-width: 0; }
+  .qs { display: grid; grid-template-columns: 1fr 1.15fr; gap: 48px; align-items: start; }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: s; display: grid; gap: 22px; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 34px 1fr; gap: 14px; }
+  .steps li::before { content: counter(s); font: 700 14px/32px var(--mono); text-align: center; width: 32px; height: 32px; border: 1px solid var(--line-2); border-radius: 50%; color: var(--green); }
+  .steps h4 { margin: 4px 0 4px; font: 600 15px var(--mono); }
+  .steps p { margin: 0; color: var(--muted); font-size: 15px; }
+  .term { background: var(--ink-2); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .term .tb { display: flex; gap: 7px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .term .tb i { width: 11px; height: 11px; border-radius: 50%; background: var(--line-2); }
+  pre { margin: 0; padding: 20px; overflow-x: auto; font-size: 13.5px; line-height: 1.75; color: var(--text); }
+  pre .p { color: var(--faint); user-select: none; }
+  pre .c { color: var(--faint); }
+  .qs-links { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 12px; }
+
+  /* Footer */
+  footer { padding-block: 40px 56px; color: var(--faint); font: 13px var(--mono); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; }
+  footer .brand { font-size: 15px; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 20px; margin-left: auto; }
+  footer a { color: var(--muted); }
+
+  @media (max-width: 900px) {
+    .hero { padding-block: 56px; }
+    .hero .wrap, .qs { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+    .principles { grid-template-columns: 1fr; }
+    section { padding-block: 64px; }
+  }
+  @media (max-width: 600px) {
+    .wrap { padding-inline: 16px; }
+    .nav nav a:not(.gh) { display: none; }
+    .lede { font-size: 17px; }
+    .discord .bar .topic { display: none; }
+    .msg { padding: 8px 12px; gap: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="mark" viewBox="36 26 184 212">
+    <rect x="52" y="36" width="28" height="28" fill="#34d370"/>
+    <rect x="176" y="36" width="28" height="28" fill="#34d370"/>
+    <path d="M 66 64 L 66 188" stroke="#34d370" stroke-width="20"/>
+    <path d="M 190 64 L 190 110 L 76 110" stroke="#34d370" stroke-width="20" fill="none"/>
+    <rect x="46" y="188" width="40" height="40" fill="#34d370"/>
+    <rect x="150" y="188" width="60" height="14" fill="#1c2b21"/>
+  </symbol>
+</svg>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Mergecord home"><svg aria-hidden="true"><use href="#mark"/></svg>mergecord</a>
+    <nav aria-label="Primary">
+      <a href="#features">Features</a>
+      <a href="#commands">Commands</a>
+      <a href="#self-host">Self-host</a>
+      <a class="gh" href="https://github.com/jdkato/mergecord">GitHub ↗</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <p class="eyebrow">open source · self-hosted · MIT</p>
+        <h1>GitHub, live in your Discord<span class="cursor" aria-hidden="true"></span></h1>
+        <p class="lede">Mergecord connects your Discord server to where your project actually lives: <strong>GitHub, GitHub Sponsors, and Open Collective</strong>. Contributors and sponsors get recognized automatically, so nobody has to hand out roles.</p>
+        <div class="ctas">
+          <a class="btn primary" href="https://github.com/jdkato/mergecord/blob/main/docs/deploying.md">Deploy your own →</a>
+          <a class="btn" href="https://github.com/jdkato/mergecord">View on GitHub</a>
+        </div>
+      </div>
+
+      <div class="discord" role="img" aria-label="Example: Mergecord announcing a release in a Discord channel and granting a Contributor role after a first merged pull request.">
+        <div class="bar"><span class="hash">#</span>project-feed<span class="topic">Things worth interrupting you for</span></div>
+        <div class="msgs">
+          <div class="msg">
+            <div class="avatar"><svg aria-hidden="true"><use href="#mark"/></svg></div>
+            <div>
+              <div class="who"><b>Mergecord</b><span class="tag">App</span><span class="when">Today at 9:41 AM</span></div>
+              <div class="embed">
+                <div class="t">vale v3.9.0</div>
+                <ul>
+                  <li>Add <code>--filter</code> support for scoped rules</li>
+                  <li>Faster startup on large vocabularies</li>
+                </ul>
+                <div class="thread">⤷ <b>Discuss v3.9.0</b> · 12 messages</div>
+              </div>
+            </div>
+          </div>
+          <div class="msg">
+            <div class="avatar"><svg aria-hidden="true"><use href="#mark"/></svg></div>
+            <div>
+              <div class="who"><b>Mergecord</b><span class="tag">App</span><span class="when">Today at 11:02 AM</span></div>
+              <div>First contribution! <span class="mention">@ada</span> just had their first pull request merged into <b>vale-ls</b>.</div>
+              <div class="embed">
+                <p>Granted <span class="role green">@Contributor</span> and <span class="role green">@Language Server</span></p>
+              </div>
+            </div>
+          </div>
+          <div class="msg">
+            <div class="avatar"><svg aria-hidden="true"><use href="#mark"/></svg></div>
+            <div>
+              <div class="who"><b>Mergecord</b><span class="tag">App</span><span class="when">Today at 2:17 PM</span></div>
+              <div class="embed pink">
+                <p>Welcome to our newest sponsor, <span class="mention">@grace</span>, via Open Collective. Granted <span class="role pink">@Sponsor</span></p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section aria-labelledby="why">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="label">// why</p>
+        <h2 id="why">Not another moderation bot</h2>
+        <p>Mergecord exists for one thing: making Discord a useful window into the project itself.</p>
+      </div>
+      <div class="principles">
+        <div>
+          <h3>GitHub is the source of truth</h3>
+          <p>Roles come from merged pull requests and real sponsorships. Accounts are linked by immutable platform IDs, not usernames that can change.</p>
+        </div>
+        <div>
+          <h3>Recognition, not a leaderboard</h3>
+          <p>It celebrates first contributions and milestones without ranking people. Private sponsors are counted but never named.</p>
+        </div>
+        <div>
+          <h3>It repairs itself</h3>
+          <p>Webhooks keep things fast, and periodic reconciliation catches anything a missed delivery left behind.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" aria-labelledby="features-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="label">// features</p>
+        <h2 id="features-h">Everything a project community needs</h2>
+        <p>Built for multi-repository projects from the start. Someone who contributes to a core tool, its language server, and its GitHub Action gets one unified profile.</p>
+      </div>
+
+      <div class="groups">
+        <div>
+          <h3 class="group-title"><span class="n">01</span> Recognition</h3>
+          <div class="cards">
+            <div class="card"><h4>Contributor roles</h4><p>Granted automatically after a first merged pull request in any configured repository.</p></div>
+            <div class="card"><h4>Sponsor roles</h4><p>From GitHub Sponsors and Open Collective alike, with tiers based on monthly amount.</p></div>
+            <div class="card"><h4>Knowledge roles</h4><p>Repository-scoped roles show who knows which area, including third-party ecosystem repos.</p></div>
+            <div class="card"><h4>Package authors</h4><p>Recognizes authors in the project's own registry and announces newly listed packages.</p></div>
+            <div class="card"><h4>Manual recognition</h4><p><code>/recognize</code> grants a role for work GitHub can&rsquo;t measure, and <code>/unrecognize</code> withdraws it.</p></div>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="group-title"><span class="n">02</span> Announcements</h3>
+          <div class="cards">
+            <div class="card"><h4>Releases</h4><p>Every configured repository posts to one channel, and each release gets its own discussion thread.</p></div>
+            <div class="card"><h4>Curated feed</h4><p>Only things worth interrupting people for: firsts, milestones, and new sponsors.</p></div>
+            <div class="card"><h4>Live dashboard</h4><p>A single message edited in place, so project status stays current without sending notifications.</p></div>
+            <div class="card"><h4>Blog &amp; events</h4><p>New posts from your RSS feed, and office hours as native Discord scheduled events with RSVPs.</p></div>
+            <div class="card"><h4>Monthly recap</h4><p>A summary of the month's releases, contributors, and new supporters.</p></div>
+          </div>
+        </div>
+
+        <div>
+          <h3 class="group-title"><span class="n">03</span> Bridges back to GitHub</h3>
+          <div class="cards">
+            <div class="card"><h4>Escalate to issues</h4><p>Right-click a message to turn a good idea in chat into a GitHub issue before it scrolls away.</p></div>
+            <div class="card"><h4>Docs search</h4><p><code>/docs</code> searches GitBook, so questions the docs already answer get a link instead of a retype.</p></div>
+            <div class="card"><h4>Save to FAQ</h4><p>Fold a good Discord answer back into the documentation, so support work ends up somewhere searchable.</p></div>
+            <div class="card"><h4>Showcase PRs</h4><p>Turn a showcase post into a pull request that adds the project to your adopters list.</p></div>
+            <div class="card"><h4>Onboarding</h4><p><code>/contribute</code> answers "where do I start?" differently depending on who's asking.</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="commands" aria-labelledby="commands-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="label">// commands</p>
+        <h2 id="commands-h">Slash commands</h2>
+        <p>Anyone can ask about the project. Only staff can change roles or server setup.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th scope="col">Command</th><th scope="col">Who</th><th scope="col">What it does</th></tr></thead>
+          <tbody>
+            <tr><td><code>/link github</code></td><td class="who-col">anyone</td><td>Connect a GitHub account (the reply is private)</td></tr>
+            <tr><td><code>/contribute</code></td><td class="who-col">anyone</td><td>Where to start, based on where you already are</td></tr>
+            <tr><td><code>/contributor [user]</code></td><td class="who-col">anyone</td><td>Contribution profile across all repositories</td></tr>
+            <tr><td><code>/project</code></td><td class="who-col">anyone</td><td>Open issues, open PRs, contributors, sponsors</td></tr>
+            <tr><td><code>/releases [repo]</code></td><td class="who-col">anyone</td><td>Recent releases</td></tr>
+            <tr><td><code>/issues [label]</code></td><td class="who-col">anyone</td><td>Open issues, filterable by label</td></tr>
+            <tr><td><code>/sponsors</code></td><td class="who-col">anyone</td><td>Who is supporting the project</td></tr>
+            <tr><td><code>/docs [query]</code></td><td class="who-col">anyone</td><td>Search the documentation</td></tr>
+            <tr><td><code>/packages [tag]</code></td><td class="who-col">anyone</td><td>Browse the package registry</td></tr>
+            <tr><td><code>/setup</code></td><td class="who-col">Manage Server</td><td>List missing channels and roles, and create them</td></tr>
+            <tr><td><code>/recognize</code></td><td class="who-col">Manage Roles</td><td>Grant a role for work GitHub can't measure</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="apps">Plus three right-click actions on any message, under <b>Apps</b>: <b>Create GitHub Issue</b>, <b>Add to Showcase</b>, and <b>Save to FAQ</b>.</p>
+    </div>
+  </section>
+
+  <section id="self-host" aria-labelledby="self-host-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <p class="label">// self-host</p>
+        <h2 id="self-host-h">Running in about twenty minutes</h2>
+        <p>Mergecord is one small Node.js process with a SQLite file. Configuration lives in a single YAML file, which can sit in your project's own repository.</p>
+      </div>
+      <div class="qs">
+        <ol class="steps">
+          <li><div><h4>Create a Discord application</h4><p>Get a bot token and invite the bot to your server.</p></div></li>
+          <li><div><h4>Create a GitHub token</h4><p>Read access to your repositories. Add <code>read:org</code> for GitHub Sponsors.</p></div></li>
+          <li><div><h4>Describe your project</h4><p>List your org, repositories, and roles in <code>mergecord.yml</code>.</p></div></li>
+          <li><div><h4>Run it</h4><p>Use the prebuilt container image, or build from source. Add the GitHub webhook for instant updates.</p></div></li>
+        </ol>
+        <div>
+          <div class="term" aria-label="Terminal commands to run Mergecord with Docker">
+            <div class="tb" aria-hidden="true"><i></i><i></i><i></i></div>
+<pre><span class="c"># fill in tokens and your project config</span>
+<span class="p">$ </span>cp .env.example .env
+<span class="p">$ </span>cp config/mergecord.minimal.yml config/mergecord.yml
+
+<span class="c"># run the published image</span>
+<span class="p">$ </span>docker run -d --name mergecord \
+    --restart unless-stopped \
+    -p 3000:3000 \
+    -v mergecord-data:/data \
+    --env-file .env \
+    ghcr.io/jdkato/mergecord:latest</pre>
+          </div>
+          <div class="qs-links">
+            <a class="btn primary" href="https://github.com/jdkato/mergecord/blob/main/docs/deploying.md">Full deploy guide →</a>
+            <a class="btn" href="https://github.com/jdkato/mergecord#configuration">Configuration reference</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top"><svg aria-hidden="true" style="width:20px;height:20px"><use href="#mark"/></svg>mergecord</a>
+    <span>MIT licensed</span>
+    <nav aria-label="Footer">
+      <a href="https://github.com/jdkato/mergecord">GitHub</a>
+      <a href="https://github.com/jdkato/mergecord/issues">Issues</a>
+      <a href="https://github.com/jdkato/mergecord/blob/main/CONTRIBUTING.md">Contributing</a>
+      <a href="https://github.com/jdkato/mergecord/blob/main/SECURITY.md">Security</a>
+    </nav>
+  </div>
+</footer>
+
+</body>
+</html>
