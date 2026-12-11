@@ -104,9 +104,9 @@ export function linkifyReleaseNotes(body: string, owner: string, repository: str
         .replace(/(^|[\s(])#(\d+)\b/g, (_match, pre: string, num: string) => `${pre}[#${num}](${repoUrl}/issues/${num})`)
         // A login is alphanumerics and single hyphens, at most 39 long. An @
         // after a word character is an email; after / or [ it is inside a URL
-        // or a link already written.
+        // or a link already written; before a / it is an npm scope.
         .replace(
-          /(^|[^\w/\[@])@([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})\b/g,
+          /(^|[^\w/\[@])@([A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38})(?!\w|-[A-Za-z0-9]|\/)/g,
           (_match, pre: string, login: string) => `${pre}[@${login}](https://github.com/${login})`,
         )
         .replace(/^([ \t]*[-*]?[ \t]*)([0-9a-f]{7,40})\b/gm, (match, pre: string, sha: string) =>
@@ -137,8 +137,8 @@ export function releaseEmbed(config: MergecordConfig, release: ReleaseSummary): 
     .setURL(release.htmlUrl)
     .setFooter({ text: release.prerelease ? `${config.project.name} · prerelease` : config.project.name });
 
-  const { image, rest } = leadingImage(release.body?.trim() ?? "");
-  if (image) embed.setImage(image.url);
+  const { images, rest } = releaseNotes(release.body ?? "");
+  if (images[0]) embed.setImage(images[0].url);
   if (rest) {
     const body = linkifyReleaseNotes(rest, config.github.organization, release.repository);
     embed.setDescription(truncate(body, DESCRIPTION_LIMIT));
@@ -189,6 +189,66 @@ function githubAvatar(login: string): string {
   return `https://github.com/${login}.png?size=128`;
 }
 
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " " };
+
+const attribute = (tag: string, name: string): string =>
+  new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, "i").exec(tag)?.[1] ?? "";
+
+const unescapeHtml = (text: string): string =>
+  text.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_match, name: string) => ENTITIES[name]!);
+
+/**
+ * Release notes written for GitHub can hold HTML: a table of posts, a folded
+ * block, a comment that marks a section. Discord shows all of it as text.
+ * This rewrites the HTML as the Markdown Discord renders, and returns the
+ * images apart, since a card shows those as media.
+ */
+export function htmlToMarkdown(body: string): { text: string; images: { url: string; alt: string }[] } {
+  const images: { url: string; alt: string }[] = [];
+
+  // Odd segments are code (fenced or inline) and pass through untouched.
+  const text = body
+    .split(/(```[\s\S]*?```|`[^`\n]*`)/)
+    .map((segment, index) => {
+      if (index % 2 === 1) return segment;
+      return segment
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .replace(/<img\b[^>]*>/gi, (tag) => {
+          const url = attribute(tag, "src");
+          if (url.startsWith("https://")) images.push({ url, alt: unescapeHtml(attribute(tag, "alt")) });
+          return "";
+        })
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<\/?(?:b|strong)>/gi, "**")
+        .replace(/<\/?(?:i|em)>/gi, "*")
+        .replace(/<\/?code>/gi, "`")
+        .replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (_match, attrs: string, label: string) => {
+          const href = attribute(attrs, "href");
+          // A link that held only an image has nothing left to show.
+          return label.trim() && href ? `[${label.trim()}](${href})` : label.trim();
+        })
+        .replace(/<summary>([\s\S]*?)<\/summary>/gi, (_match, label: string) => `**${label.trim()}**\n`)
+        // A cell is a line of its row, and a row is a paragraph.
+        .replace(/<\/t[dh]>/gi, "\n")
+        .replace(/<\/tr>/gi, "\n")
+        .replace(/<\/?(?:table|thead|tbody|tr|td|th|details|p|div)\b[^>]*>/gi, "")
+        .replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, unescapeHtml)
+        .replace(/[ \t]+\n/g, "\n");
+    })
+    .join("")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  return { text, images };
+}
+
+/** A release body as a card shows it: its images, and the rest as Markdown. */
+function releaseNotes(body: string): { images: { url: string; alt: string }[]; rest: string } {
+  const { image, rest } = leadingImage(body.trim());
+  const { text, images } = htmlToMarkdown(rest);
+  return { images: image ? [image, ...images] : images, rest: text };
+}
+
 /** The announcement form of a release; /releases replies keep the embed. */
 /**
  * A Markdown image at the very start of release notes, such as a blog post's
@@ -208,11 +268,15 @@ export function releaseView(config: MergecordConfig, release: ReleaseSummary): C
   container.addTextDisplayComponents(
     new TextDisplayBuilder().setContent(`## [${truncate(title, 200)}](${release.htmlUrl})`),
   );
-  const { image, rest } = leadingImage(release.body?.trim() ?? "");
-  if (image) {
-    const item = new MediaGalleryItemBuilder().setURL(image.url);
-    if (image.alt) item.setDescription(truncate(image.alt, 1024));
-    container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(item));
+  const { images, rest } = releaseNotes(release.body ?? "");
+  if (images.length > 0) {
+    // A gallery holds ten items at most.
+    const items = images.slice(0, 10).map((image) => {
+      const item = new MediaGalleryItemBuilder().setURL(image.url);
+      if (image.alt) item.setDescription(truncate(image.alt, 1024));
+      return item;
+    });
+    container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(...items));
   }
   if (rest) {
     const body = linkifyReleaseNotes(rest, config.github.organization, release.repository);
@@ -253,7 +317,8 @@ function contributorReference(contributor: { login: string; mention: string | nu
 export function externalReleaseView(config: MergecordConfig, release: ReleaseSummary): ContainerBuilder {
   const lines = [`## 🧩 [${truncate(releaseTitle(release), 200)}](${release.htmlUrl})`];
   if (release.body?.trim()) {
-    const body = linkifyReleaseNotes(release.body.trim(), config.github.organization, release.repository);
+    const { text } = htmlToMarkdown(release.body.trim());
+    const body = linkifyReleaseNotes(text, config.github.organization, release.repository);
     lines.push(truncate(body, 600));
   }
 

@@ -7,6 +7,7 @@ import type { SponsorshipRecord } from "../store/types.js";
 import {
   blogPostView,
   leadingImage,
+  htmlToMarkdown,
   linkifyReleaseNotes,
   parseWelcome,
   releaseEmbed,
@@ -55,6 +56,7 @@ describe("linkifyReleaseNotes", () => {
     assert.equal(linkifyReleaseNotes("mail joe@example.org", "vale-cli", "vale"), "mail joe@example.org");
     assert.equal(linkifyReleaseNotes("see [@jdkato](https://x) and @@odd", "vale-cli", "vale"), "see [@jdkato](https://x) and @@odd");
     assert.equal(linkifyReleaseNotes("@a-b-c: hi", "vale-cli", "vale"), "[@a-b-c](https://github.com/a-b-c): hi");
+    assert.equal(linkifyReleaseNotes("install @vale-cli/vale", "vale-cli", "vale"), "install @vale-cli/vale");
   });
 
   it("shortens bare GitHub URLs the way GitHub renders them", () => {
@@ -390,6 +392,48 @@ discord:
     const embed = releaseEmbed(config, { ...release, body: "![b](https://vale.sh/blog/og/v.png)\n\nNotes." }).toJSON();
     assert.equal(embed.image?.url, "https://vale.sh/blog/og/v.png");
     assert.equal(embed.description, "Notes.");
+  });
+
+  it("shows a table of posts as links, with their images as media", () => {
+    const body = [
+      "<!-- notes:start -->",
+      "## From the blog",
+      "",
+      "<table>",
+      "<tr>",
+      '<td width="220"><a href="https://vale.sh/blog/a"><img src="https://vale.sh/blog/og/a.png" alt="A &amp; B." width="220"></a></td>',
+      '<td><a href="https://vale.sh/blog/a"><b>Post A</b></a><br>About <code>a</code>.</td>',
+      "</tr>",
+      "<tr>",
+      '<td width="220"><a href="https://vale.sh/blog/b"><img src="https://vale.sh/blog/og/b.png" alt="B." width="220"></a></td>',
+      '<td><a href="https://vale.sh/blog/b"><b>Post B</b></a></td>',
+      "</tr>",
+      "</table>",
+      "<!-- notes:end -->",
+      "",
+      "## Changelog",
+    ].join("\n");
+    const { text, images } = htmlToMarkdown(body);
+    assert.equal(
+      text,
+      "## From the blog\n\n[**Post A**](https://vale.sh/blog/a)\nAbout `a`.\n\n[**Post B**](https://vale.sh/blog/b)\n\n## Changelog",
+    );
+    assert.deepEqual(images, [
+      { url: "https://vale.sh/blog/og/a.png", alt: "A & B." },
+      { url: "https://vale.sh/blog/og/b.png", alt: "B." },
+    ]);
+
+    const view = releaseView(config, { ...release, body });
+    assert.deepEqual(types(view), [10, 12, 10, 14, 10]);
+    const json = JSON.stringify(view.toJSON());
+    assert.match(json, /og\/a\.png/);
+    assert.match(json, /og\/b\.png/);
+    assert.doesNotMatch(json, /<t[dr]|<img|notes:start/);
+  });
+
+  it("names a folded block and leaves HTML in code alone", () => {
+    const { text } = htmlToMarkdown("<details>\n<summary>Maintenance (2)</summary>\n\n* a\n* b\n\n</details>\n\nUse `<br>` here.");
+    assert.equal(text, "**Maintenance (2)**\n\n* a\n* b\n\nUse `<br>` here.");
   });
 
   it("is unchanged for notes without one", () => {
